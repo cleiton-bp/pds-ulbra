@@ -112,6 +112,9 @@ function lerRecolhidas(projeto: string): ReadonlySet<string> {
  * os pontos se estimam ali mesmo. **A busca** (titulo, texto, #numero) e "Meus cards"
  * escondem o que nao bate, sem mudar a ordem — e acham o pai tambem pela subtarefa.
  * Cada lista se recolhe, e fica recolhida neste navegador.
+ *
+ * **As concluidas nao aparecem aqui**: tem a aba propria (`CompletedSprints`), lida so quando
+ * alguem vai ate ela. O backlog e o lugar de planejar, e o historico so alongava a tela.
  */
 export function SprintBacklog({
   projectPublicId,
@@ -1184,7 +1187,7 @@ function ItemArrastavel({
  * primeira linha inteira e o resto desce para a de baixo. Numa linha so, no celular, o
  * titulo ficava com tres letras, e o prazo e a coluna tinham de sair.
  */
-function Linha({
+export function Linha({
   card,
   colunas,
   soonDays,

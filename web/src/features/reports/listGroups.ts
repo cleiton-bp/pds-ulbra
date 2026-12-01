@@ -12,9 +12,9 @@ import { type ReportFilters, TEAM_CARD_FILTER } from '@/data'
  * relatos, a tabela corrida e a primeira a ficar ruim. "Sem blocos" devolve a tabela de
  * sempre, para quem prefere.
  *
- * **Sem bloco por sprint, de proposito.** O Backlog ja mostra a sprint em andamento, as
- * planejadas e o backlog em blocos, e a lista por sprint deixaria de fora o card sem
- * sprint que ja terminou (o recorte `backlog` da API e so o que nao terminou).
+ * **Sem bloco por sprint, de proposito.** Com as sprints ligadas, a lista ja e a da sprint da
+ * tela (a em andamento, a planejada, ou o backlog sem sprint aberta): as outras moram no
+ * Backlog e na aba das concluidas.
  */
 export type ListGroupBy = 'state' | 'assignee' | 'priority' | 'type' | 'none'
 

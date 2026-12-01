@@ -52,8 +52,8 @@ public class ReportFilterDto
 
     /// <summary>
     /// O recorte das sprints: <c>active</c> (a sprint em andamento — o quadro),
-    /// <c>backlog</c> (sem sprint e sem o que terminou) ou o identificador de uma sprint
-    /// (os cards dela).
+    /// <c>backlog</c> (sem sprint e sem o que terminou), <c>none</c> (todo card sem sprint,
+    /// o que terminou tambem) ou o identificador de uma sprint (os cards dela).
     /// </summary>
     public string? Sprint { get; set; }
 

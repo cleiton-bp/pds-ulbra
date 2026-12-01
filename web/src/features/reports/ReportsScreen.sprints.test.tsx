@@ -12,13 +12,13 @@ import type {
   ReportSummaryViewModel,
   SprintViewModel,
 } from '@/contracts'
-import type { RealtimeEvent, RealtimeHandlers, ReportListOptions, ReportPage } from '@/data'
+import type { RealtimeHandlers, ReportListOptions, ReportPage } from '@/data'
 import { PanelError } from '@/data/errors'
 import { ReportsScreen } from '@/features/reports/ReportsScreen'
 import { Toaster } from '@/shared/components/Toaster'
 import { TooltipProvider } from '@/shared/components/Tooltip'
 import { useToastStore } from '@/shared/components/toastStore'
-import { abrirMenuDaBarra, fecharMenuDaBarra, marcadosNoFiltrar } from '@/test/barraDeFiltros'
+import { abrirMenuDaBarra } from '@/test/barraDeFiltros'
 import { escolherNoSelect, instalarRemendosDoRadix } from '@/test/radixNoJsdom'
 
 /**
@@ -85,7 +85,6 @@ const aoVivo = vi.hoisted(() => {
     },
   }
 })
-const avisar = (evento: RealtimeEvent) => act(() => aoVivo.estado.handlers?.onEvent(evento))
 
 vi.mock('@/data', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/data')>()
@@ -141,7 +140,7 @@ function CardAberto() {
 }
 
 /** A tela, com a vista lembrada (lista, quadro ou backlog) e os avisos, como no app. */
-function montar(vista?: 'lista' | 'quadro' | 'backlog') {
+function montar(vista?: 'lista' | 'quadro' | 'backlog' | 'concluidas') {
   if (vista) window.localStorage.setItem('pds.web.trabalho.vista.p-1', vista)
   const router = createMemoryRouter(
     [
@@ -365,6 +364,7 @@ beforeEach(() => {
   window.localStorage.clear()
   // Estes testes sao da tabela corrida: a lista em blocos tem os testes dela.
   window.localStorage.setItem('pds.web.trabalho.lista-blocos', 'none')
+  window.localStorage.setItem('pds.web.trabalho.lista-blocos.sprints', 'none')
   window.sessionStorage.clear()
   useToastStore.setState({ toasts: [] })
   aoVivo.estado.handlers = null
@@ -393,9 +393,6 @@ afterEach(() => {
 /** Abre um menu da barra de filtros (os campos de lista, pelo "Filtrar"). */
 const abrirMenu = abrirMenuDaBarra
 
-/** Fecha o menu aberto pelo Esc, como a pessoa faz. */
-const fecharMenu = fecharMenuDaBarra
-
 /** Abre a caixa de escolha (o Radix abre no `pointerdown`) e devolve os nomes das opcoes. */
 function abrirEscolha(campo: HTMLElement) {
   fireEvent.pointerDown(campo, { button: 0, ctrlKey: false, pointerType: 'mouse' })
@@ -405,12 +402,6 @@ function abrirEscolha(campo: HTMLElement) {
 /** As leituras da Lista: as do quadro e as do Backlog levam a ordem delas. */
 const leiturasDaLista = () =>
   dublê.listar.mock.calls.filter((chamada) => chamada[4]?.order === undefined)
-const ultimaLeituraDaLista = () => leiturasDaLista().at(-1)
-/**
- * A sprint da ultima leitura da Lista. Com a sprint, os filtros vao junto, todos vazios —
- * o que nao poe nada no endereco; aqui importa a sprint.
- */
-const sprintDaUltimaLeitura = () => ultimaLeituraDaLista()?.[4]?.sprint
 /** Quantas vezes as sprints foram lidas com as concluidas. */
 const leiturasComConcluidas = () =>
   dublê.listarSprints.mock.calls.filter(([, opcoes]) => opcoes?.closed === true).length
@@ -556,11 +547,11 @@ describe('o card novo, com as sprints ligadas', () => {
     expect(screen.queryByText('#40 foi para a Sprint 2.')).toBeNull()
   })
 
-  it('na lista, o aviso diz onde o card entrou, "criado no backlog." ou "criado na Sprint 3." —, e "Abrir" abre o card', async () => {
+  it('na lista, que e a da sprint em andamento: o card do backlog avisa que nao aparece e leva para ela; o da sprint diz onde entrou e "Abrir" abre', async () => {
     const router = montar()
     await listaPronta()
 
-    // De saida, no backlog.
+    // De saida, no backlog: fora da lista da sprint, e o aviso oferece leva-lo.
     fireEvent.click(screen.getByRole('button', { name: 'Novo card' }))
     let dialogo = await screen.findByRole('dialog', { name: 'Novo card' })
     fireEvent.change(within(dialogo).getByRole('textbox', { name: 'Título' }), {
@@ -568,258 +559,144 @@ describe('o card novo, com as sprints ligadas', () => {
     })
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Criar card' }))
     await semDialogo()
-    const noBacklog = await aviso('#40 criado no backlog.')
-    expect(within(noBacklog).getByRole('button', { name: 'Abrir' })).toBeTruthy()
+    const noBacklog = await aviso('#40 criado no backlog, e não aparece na lista da sprint.')
+    expect(within(noBacklog).getByRole('button', { name: 'Levar para a Sprint 2' })).toBeTruthy()
 
-    // Escolhida uma planejada, o pedido a leva, e o aviso diz qual.
+    // Na sprint em andamento: o aviso diz onde, e "Abrir" abre.
     fireEvent.click(screen.getByRole('button', { name: 'Novo card' }))
     dialogo = await screen.findByRole('dialog', { name: 'Novo card' })
     fireEvent.change(within(dialogo).getByRole('textbox', { name: 'Título' }), {
       target: { value: 'Medir o checkout' },
     })
-    await escolherNoSelect(screen, fireEvent, 'Entra em', 'Sprint 3 (planejada)')
+    await escolherNoSelect(screen, fireEvent, 'Entra em', 'Sprint 2 (em andamento)')
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Criar card' }))
     await waitFor(() =>
       expect(dublê.criar).toHaveBeenLastCalledWith('p-1', {
         Title: 'Medir o checkout',
         Description: null,
         StatePublicId: 'e-1',
-        SprintPublicId: 'sp-3',
+        SprintPublicId: 'sp-2',
       }),
     )
     await semDialogo()
 
-    const naSprint = await aviso('#41 criado na Sprint 3.')
+    const naSprint = await aviso('#41 criado na Sprint 2.')
     fireEvent.click(within(naSprint).getByRole('button', { name: 'Abrir' }))
     expect(await screen.findByText('Card aberto: t-41')).toBeTruthy()
     expect(router.state.location.pathname).toBe('/p/p-1/t-41')
   })
+
+  it('a lista e a da sprint da tela: le so a sprint em andamento, com a linha dela, e sem filtro nem blocos de sprint', async () => {
+    montar('lista')
+    await listaPronta()
+    expect(screen.getByRole('region', { name: 'Sprint em andamento: Sprint 2' })).toBeTruthy()
+    const leiturasDaLista = dublê.listar.mock.calls.filter(
+      ([, , , , opcoes]) => opcoes?.order === undefined,
+    )
+    expect(leiturasDaLista.length).toBeGreaterThan(0)
+    expect(leiturasDaLista.every(([, , , , opcoes]) => opcoes?.sprint === 'active')).toBe(true)
+    await abrirMenu('Filtrar')
+    expect(screen.queryByRole('menuitem', { name: /^Sprint/ })).toBeNull()
+  })
 })
 
-describe('o filtro "Sprint" da Lista', () => {
-  it('tem as abertas e, depois, o grupo "Concluídas"; escolher uma concluida pede a lista dela, e o botao diz qual', async () => {
-    montar()
-    await listaPronta()
-
-    const menu = await abrirMenu('Sprint')
-    expect(
-      within(menu)
-        .getAllByRole('menuitemradio')
-        .map((item) => item.textContent),
-    ).toEqual(['Todas', 'Backlog', 'Sprint 2 (em andamento)', 'Sprint 3 (planejada)', 'Sprint 1'])
-    // O grupo tem nome (o leitor de tela o anuncia) e vem depois de uma linha.
-    const concluidas = within(menu).getByRole('group', { name: 'Concluídas' })
-    expect(
-      within(concluidas)
-        .getAllByRole('menuitemradio')
-        .map((item) => item.textContent),
-    ).toEqual(['Sprint 1'])
-    expect(within(menu).getByRole('separator')).toBeTruthy()
-
-    fireEvent.click(within(concluidas).getByRole('menuitemradio', { name: 'Sprint 1' }))
-    await waitFor(() => expect(sprintDaUltimaLeitura()).toBe('sp-1'))
-    expect(await marcadosNoFiltrar('Sprint')).toBe('Sprint 1')
-  })
-
-  it('sem sprint concluida, o menu nao tem o grupo nem a linha', async () => {
-    sprintsDoProjeto([SPRINT_2, SPRINT_3])
-    montar()
-    await listaPronta()
-
-    const menu = await abrirMenu('Sprint')
-    expect(
-      within(menu)
-        .getAllByRole('menuitemradio')
-        .map((item) => item.textContent),
-    ).toEqual(['Todas', 'Backlog', 'Sprint 2 (em andamento)', 'Sprint 3 (planejada)'])
-    expect(within(menu).queryByRole('group', { name: 'Concluídas' })).toBeNull()
-    expect(within(menu).queryByText('Concluídas')).toBeNull()
-    expect(within(menu).queryByRole('separator')).toBeNull()
-  })
-
-  it('as concluidas so sao lidas com a Lista na tela: o quadro, o Backlog e o card novo leem so as abertas', async () => {
+describe('a aba "Sprints concluídas"', () => {
+  it('o quadro, o card novo, a Lista e o Backlog leem so as abertas: as concluidas so quando a aba delas abre', async () => {
     montar('quadro')
     await quadroPronto()
-    expect(leiturasComConcluidas()).toBe(0)
-
-    // O card novo, aberto do quadro, fica com as abertas que a tela ja tem.
-    fireEvent.click(screen.getByRole('button', { name: 'Novo card' }))
-    const dialogo = await screen.findByRole('dialog', { name: 'Novo card' })
-    const opcoes = abrirEscolha(within(dialogo).getByRole('combobox', { name: 'Entra em' }))
-    await waitFor(() =>
-      expect(opcoes()).toEqual(['Backlog', 'Sprint 2 (em andamento)', 'Sprint 3 (planejada)']),
-    )
-    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' })
-    fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
-    await semDialogo()
-
     fireEvent.click(screen.getByRole('tab', { name: /^Backlog/ }))
     expect(await screen.findByRole('list', { name: 'Cards do backlog' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: /^Lista/ }))
+    await listaPronta()
     expect(leiturasComConcluidas()).toBe(0)
 
-    // Na Lista, sim, uma vez ao entrar: e para o filtro.
-    fireEvent.click(screen.getByRole('tab', { name: /^Lista/ }))
-    await listaPronta()
-    expect(leiturasComConcluidas()).toBe(1)
-    // As outras leituras foram sem o parametro.
-    expect(
-      dublê.listarSprints.mock.calls
-        .filter(([, opcoes]) => opcoes?.closed !== true)
-        .every(([projeto, opcoes]) => projeto === 'p-1' && opcoes === undefined),
-    ).toBe(true)
-  })
-
-  it('aberta a tela na Lista, as concluidas sao lidas uma vez so', async () => {
-    montar()
-    await listaPronta()
-    await abrirMenu('Sprint')
-    await fecharMenu()
-
-    // `useSprintsForFilter`: "a primeira leitura das abertas nao rele" — a do filtro
-    // acabou de ser lida junto. Aqui a primeira leitura das abertas chega depois de a
-    // tela saber que as sprints estao ligadas, e nao deve pedir as concluidas de novo.
+    fireEvent.click(screen.getByRole('tab', { name: 'Sprints concluídas' }))
+    expect(await screen.findByRole('heading', { name: /Sprint 1/ })).toBeTruthy()
     expect(leiturasComConcluidas()).toBe(1)
   })
 
-  it('a concluida escolhida continua depois de recarregar a pagina', async () => {
-    montar()
+  it('so existe com as sprints ligadas; desligadas, a vista lembrada volta para a Lista', async () => {
+    montar('lista')
     await listaPronta()
-    await abrirMenu('Sprint')
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Sprint 1' }))
-    expect(await marcadosNoFiltrar('Sprint')).toBe('Sprint 1')
+    expect(
+      within(screen.getByRole('tablist', { name: 'Vista' }))
+        .getAllByRole('tab')
+        .map((aba) => aba.textContent?.replace(/\d+/g, '').trim()),
+    ).toEqual(['Lista', 'Quadro', 'Backlog', 'Sprints concluídas'])
     cleanup()
 
-    montar()
-    await waitFor(() => expect(sprintDaUltimaLeitura()).toBe('sp-1'))
-    expect(await marcadosNoFiltrar('Sprint')).toBe('Sprint 1')
-  })
-
-  it('concluir pela barra do quadro a sprint que esta no filtro nao a tira do filtro: ela passa ao grupo das concluidas', async () => {
-    dublê.concluir.mockImplementation(async () => {
-      sprintsDoProjeto([SPRINT_3], [SPRINT_2_CONCLUIDA, SPRINT_1])
-      return { Sprint: SPRINT_2_CONCLUIDA, Moved: 2, Destination: SPRINT_3 }
+    dublê.ciclo.mockResolvedValue({
+      LastColumnVisibleDays: 14,
+      DueSoonDays: 2,
+      SprintsEnabled: false,
     })
-    montar()
+    montar('concluidas')
     await listaPronta()
-    await abrirMenu('Sprint')
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Sprint 2 (em andamento)' }))
-    expect(await marcadosNoFiltrar('Sprint')).toBe('Sprint 2')
-
-    fireEvent.click(screen.getByRole('tab', { name: /^Quadro/ }))
-    const barra = await screen.findByRole('region', { name: 'Sprint em andamento: Sprint 2' })
-    fireEvent.click(within(barra).getByRole('button', { name: 'Concluir sprint' }))
-    const dialogo = await screen.findByRole('dialog', { name: 'Concluir Sprint 2' })
-    fireEvent.click(within(dialogo).getByRole('button', { name: 'Concluir sprint' }))
-    await semDialogo()
-
-    fireEvent.click(screen.getByRole('tab', { name: /^Lista/ }))
-    await listaPronta()
-    expect(await marcadosNoFiltrar('Sprint')).toBe('Sprint 2')
-    const menu = await abrirMenu('Sprint: Sprint 2')
-    const concluidas = within(menu).getByRole('group', { name: 'Concluídas' })
-    expect(
-      within(concluidas)
-        .getAllByRole('menuitemradio')
-        .map((item) => item.textContent),
-    ).toEqual(['Sprint 2', 'Sprint 1'])
-    expect(
-      within(concluidas)
-        .getByRole('menuitemradio', { name: 'Sprint 2' })
-        .getAttribute('aria-checked'),
-    ).toBe('true')
-    await fecharMenu()
-    await waitFor(() => expect(sprintDaUltimaLeitura()).toBe('sp-2'))
+    expect(screen.queryByRole('tab', { name: 'Sprints concluídas' })).toBeNull()
+    expect(screen.getByRole('tab', { name: /^Lista/ }).getAttribute('aria-selected')).toBe('true')
   })
 
-  it('concluida por outra pessoa com a Lista na tela, a sprint do filtro passa ao grupo, e o filtro continua', async () => {
-    montar()
-    await listaPronta()
-    await abrirMenu('Sprint')
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Sprint 2 (em andamento)' }))
-    await waitFor(() => expect(sprintDaUltimaLeitura()).toBe('sp-2'))
-    const leituras = leiturasComConcluidas()
-
-    // A sprint mudou em outra aba: a API avisa o projeto, e a tela rele as sprints.
-    sprintsDoProjeto([SPRINT_3], [SPRINT_2_CONCLUIDA, SPRINT_1])
-    await avisar({ kind: 'project' })
-    await waitFor(() => expect(leiturasComConcluidas()).toBeGreaterThan(leituras))
-
-    const menu = await abrirMenu('Sprint: Sprint 2')
-    await waitFor(() =>
-      expect(
-        within(within(menu).getByRole('group', { name: 'Concluídas' }))
-          .getAllByRole('menuitemradio')
-          .map((item) => item.textContent),
-      ).toEqual(['Sprint 2', 'Sprint 1']),
-    )
-    await fecharMenu()
-    expect(await marcadosNoFiltrar('Sprint')).toBe('Sprint 2')
-    expect(sprintDaUltimaLeitura()).toBe('sp-2')
-  })
-
-  it('a sprint apagada sai do filtro, e a lista volta sem ele', async () => {
-    montar()
-    await listaPronta()
-    await abrirMenu('Sprint')
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Sprint 3 (planejada)' }))
-    await waitFor(() => expect(sprintDaUltimaLeitura()).toBe('sp-3'))
-
-    // Apagada em outra aba: a API avisa o projeto.
-    sprintsDoProjeto([SPRINT_2], [SPRINT_1])
-    await avisar({ kind: 'project' })
-
-    // Sem sprint no filtro: nenhum chip de sprint na linha "Filtrando por".
-    await waitFor(() => expect(screen.queryByText(/^Sprint: /)).toBeNull())
-    await waitFor(() => expect(ultimaLeituraDaLista()).toEqual(['p-1', 1, null, false]))
-  })
-
-  it('falhando a leitura com as concluidas, o menu fica com as abertas, e a concluida escolhida sai do filtro', async () => {
-    montar()
-    await listaPronta()
-    await abrirMenu('Sprint')
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Sprint 1' }))
-    expect(await marcadosNoFiltrar('Sprint')).toBe('Sprint 1')
-    cleanup()
-
-    dublê.listarSprints.mockImplementation(async (_projeto, opcoes) => {
-      if (opcoes?.closed) throw new PanelError('Erro interno.', 500)
-      return [SPRINT_2, SPRINT_3]
+  it('mostra as concluidas, cada uma com o que entregou, e so le os cards dela ao abrir', async () => {
+    const entregue = {
+      ...NA_SPRINT,
+      PublicId: 'r-entregue',
+      Title: 'Corrigir o cupom',
+      Finished: true,
+    }
+    dublê.listar.mockImplementation(async (_projeto, _pagina, estado, _arquivados, opcoes) => {
+      if (opcoes?.sprint === 'sp-1') return { reports: [entregue], total: 1 }
+      if (opcoes?.order === 'board') {
+        const reports = estado === 'e-1' ? [NA_SPRINT] : []
+        return { reports, total: reports.length }
+      }
+      if (opcoes?.order === 'backlog') return { reports: [], total: 0 }
+      return { reports: [NA_SPRINT], total: 1 }
     })
-    montar()
-    await screen.findByRole('link', { name: 'Revisar o checkout' })
+    const leuASprint1 = () =>
+      dublê.listar.mock.calls.some(([, , , , opcoes]) => opcoes?.sprint === 'sp-1')
 
-    const menu = await abrirMenu('Sprint')
+    montar('concluidas')
+    const titulo = await screen.findByRole('heading', { name: /Sprint 1/ })
+    expect(titulo.textContent).toContain('concluída')
+    // Sem filtro nem vistas salvas: e so para consultar.
+    expect(screen.queryByRole('searchbox', { name: 'Buscar cards' })).toBeNull()
+    expect(leuASprint1()).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir Sprint 1' }))
+    expect(await screen.findByRole('link', { name: 'Corrigir o cupom' })).toBeTruthy()
+    expect(leuASprint1()).toBe(true)
+  })
+
+  it('sem sprint concluida ainda, diz que ela aparece ali quando terminar', async () => {
+    sprintsDoProjeto([SPRINT_2, SPRINT_3], [])
+    montar('concluidas')
     expect(
-      within(menu)
-        .getAllByRole('menuitemradio')
-        .map((item) => item.textContent),
-    ).toEqual(['Todas', 'Backlog', 'Sprint 2 (em andamento)', 'Sprint 3 (planejada)'])
-    await fecharMenu()
-    await waitFor(() => expect(ultimaLeituraDaLista()).toEqual(['p-1', 1, null, false]))
+      await screen.findByText(
+        'Quando uma sprint for concluída, ela aparece aqui com o que entregou.',
+      ),
+    ).toBeTruthy()
   })
 })
 
 describe('as sprints no quadro e no Backlog', () => {
-  it('sem sprint em andamento, o quadro diz por que esta vazio e esconde a busca, os filtros, a dica e as raias', async () => {
+  it('sem sprint em andamento, o quadro mostra a proxima planejada, com a linha dela, a busca e os filtros', async () => {
     const planejada = { ...SPRINT_2, State: 'Planned' as const, StartedAt: null }
     sprintsDoProjeto([planejada], [SPRINT_1])
     montar('quadro')
 
-    expect(
-      await screen.findByText(
-        'Nenhuma sprint em andamento. O quadro mostra só a sprint em andamento: os cards em trabalho estão no Backlog e nas sprints planejadas.',
-      ),
-    ).toBeTruthy()
-    expect(screen.queryByRole('searchbox', { name: 'Buscar cards' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Meus cards' })).toBeNull()
-    expect(screen.queryByText(/Arraste para mover/)).toBeNull()
-    expect(screen.queryByRole('combobox', { name: 'Raias do quadro' })).toBeNull()
-    expect(screen.queryByRole('region', { name: 'A fazer' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Iniciar a Sprint 2' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Ir para o Backlog' })).toBeTruthy()
+    const linha = await screen.findByRole('region', { name: 'Sprint planejada: Sprint 2' })
+    expect(within(linha).getByRole('button', { name: 'Iniciar sprint' })).toBeTruthy()
+    expect(screen.getByRole('searchbox', { name: 'Buscar cards' })).toBeTruthy()
+    await waitFor(() =>
+      expect(
+        dublê.listar.mock.calls.some(
+          ([, , estado, , opcoes]) => estado === 'e-1' && opcoes?.sprint === 'sp-2',
+        ),
+      ).toBe(true),
+    )
   })
 
-  it('"Iniciar a Sprint 2" do quadro vazio abre o dialogo de iniciar, com a duracao do projeto; iniciada, o quadro mostra a sprint', async () => {
+  it('"Iniciar sprint" na linha da planejada abre o dialogo com a duracao do projeto; iniciada, o quadro mostra a em andamento', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 8, 10, 0))
     // Sprints de tres semanas neste projeto: o dialogo aberto pela tela usa a do Ciclo.
@@ -837,7 +714,8 @@ describe('as sprints no quadro e no Backlog', () => {
     })
     montar('quadro')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Iniciar a Sprint 2' }))
+    const linha = await screen.findByRole('region', { name: 'Sprint planejada: Sprint 2' })
+    fireEvent.click(within(linha).getByRole('button', { name: 'Iniciar sprint' }))
     const dialogo = await screen.findByRole('dialog', { name: 'Iniciar Sprint 2' })
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Iniciar' }))
     await waitFor(() =>
@@ -853,9 +731,8 @@ describe('as sprints no quadro e no Backlog', () => {
     )
     await semDialogo()
 
-    // Iniciada, a tela rele as sprints: o quadro volta, com a barra, a busca e os filtros.
+    // Iniciada, a tela rele as sprints: o quadro mostra a em andamento.
     await quadroPronto()
-    expect(screen.getByRole('searchbox', { name: 'Buscar cards' })).toBeTruthy()
     expect(
       dublê.listar.mock.calls.some(
         ([, , estado, , opcoes]) => estado === 'e-1' && opcoes?.sprint === 'active',
@@ -863,19 +740,22 @@ describe('as sprints no quadro e no Backlog', () => {
     ).toBe(true)
   })
 
-  it('"Ir para o Backlog" troca para a aba Backlog', async () => {
+  it('sem sprint aberta, o quadro mostra o backlog, e o aviso leva a aba Backlog', async () => {
     sprintsDoProjeto([], [SPRINT_1])
     montar('quadro')
 
-    // Sem nenhuma planejada, so o Backlog: e la que se cria a primeira.
     expect(
-      await screen.findByText(
-        'Nenhuma sprint em andamento. O quadro mostra só a sprint em andamento: os cards em trabalho estão no Backlog. Lá, crie a primeira sprint, leve para ela os cards desta semana e inicie.',
-      ),
+      await screen.findByText(/Sem sprint aberta, aqui estão os cards do backlog/),
     ).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /^Iniciar a/ })).toBeNull()
+    await waitFor(() =>
+      expect(
+        dublê.listar.mock.calls.some(
+          ([, , estado, , opcoes]) => estado === 'e-1' && opcoes?.sprint === 'none',
+        ),
+      ).toBe(true),
+    )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ir para o Backlog' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Backlog' }))
     await waitFor(() =>
       expect(screen.getByRole('tab', { name: /^Backlog/ }).getAttribute('aria-selected')).toBe(
         'true',
@@ -1025,8 +905,8 @@ describe('as sprints no quadro e no Backlog', () => {
     )
     await semDialogo()
 
-    // Concluida, a tela rele as sprints: o quadro fica sem sprint em andamento.
-    expect(await screen.findByText(/^Nenhuma sprint em andamento\./)).toBeTruthy()
+    // Concluida, a tela rele as sprints: o quadro passa para a planejada que vem.
+    expect(await screen.findByRole('region', { name: 'Sprint planejada: Sprint 3' })).toBeTruthy()
     const concluida = await aviso('Sprint 2 concluída. 2 cards foram para a Sprint 3.')
     fireEvent.click(within(concluida).getByRole('button', { name: 'Iniciar a Sprint 3' }))
     expect(await screen.findByRole('dialog', { name: 'Iniciar Sprint 3' })).toBeTruthy()

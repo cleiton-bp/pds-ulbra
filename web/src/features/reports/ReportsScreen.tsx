@@ -52,15 +52,15 @@ import {
   ReportsTableSkeleton,
 } from '@/features/reports/ReportsTable'
 import { SavedViews } from '@/features/reports/SavedViews'
+import { CompletedSprints } from '@/features/reports/sprints/CompletedSprints'
 import { SprintBacklog } from '@/features/reports/sprints/SprintBacklog'
 import {
+  BacklogBar,
   CloseSprintDialog,
-  NoActiveSprint,
   SprintBar,
   SprintDialog,
   SprintsFailed,
   useSprints,
-  useSprintsForFilter,
 } from '@/features/reports/sprints/sprintLook'
 import { useFiltersInAddress } from '@/features/reports/useFiltersInAddress'
 import { type ListGroupView, useGroupedReportList } from '@/features/reports/useGroupedReportList'
@@ -86,9 +86,15 @@ import { cn } from '@/shared/lib/cn'
 import { canConfigure } from '@/shared/lib/projectAccess'
 import { guideTarget, useScreenGuide } from '@/shared/tour/guideStore'
 
-/** As vistas da tela de Trabalho. O backlog so com a sprint ligada. */
-type Vista = 'lista' | 'quadro' | 'backlog'
-const VISTAS: readonly Vista[] = ['lista', 'quadro', 'backlog']
+/** As vistas da tela de Trabalho. O backlog e as sprints concluidas so com a sprint ligada. */
+type Vista = 'lista' | 'quadro' | 'backlog' | 'concluidas'
+const VISTAS: readonly Vista[] = ['lista', 'quadro', 'backlog', 'concluidas']
+const NOME_DA_ABA: Record<Vista, string> = {
+  lista: 'Lista',
+  quadro: 'Quadro',
+  backlog: 'Backlog',
+  concluidas: 'Sprints concluídas',
+}
 const AGRUPAMENTOS: readonly LaneBy[] = ['none', 'assignee', 'priority']
 
 /**
@@ -198,7 +204,8 @@ export function ReportsScreen() {
   // ele chega, cair na lista e voltar ao backlog lia uma lista que ninguem via.
   const sprintsLigadas = ciclo?.SprintsEnabled === true
   const sprintsDesligadas = ciclo ? !ciclo.SprintsEnabled : cicloFalhou
-  const vistaEfetiva: Vista = vista === 'backlog' && sprintsDesligadas ? 'lista' : vista
+  const vistaEfetiva: Vista =
+    (vista === 'backlog' || vista === 'concluidas') && sprintsDesligadas ? 'lista' : vista
   const sprints = useSprints(project.PublicId, sprintsLigadas)
   const [concluindo, setConcluindo] = useState(false)
   /** A sprint que se inicia daqui — pelo quadro vazio, ou pelo aviso de concluida. */
@@ -236,25 +243,46 @@ export function ReportsScreen() {
     ),
   )
   const backlog = vistaEfetiva === 'backlog'
+  // As sprints concluidas: so para ler, sem filtro nem ordem, como o backlog.
+  const concluidas = vistaEfetiva === 'concluidas'
   const modoSprint = sprintsLigadas && quadro
-  const sprintDoQuadro = modoSprint ? 'active' : undefined
-  // A contagem do quadro depende de a sprint estar ligada — ele mostra so a sprint em
-  // andamento —, e por isso espera o ciclo dizer (ou falhar): lida antes, saia sem a
-  // sprint e de novo com ela, e o quadro arriscava ler as colunas das duas. Nas outras
-  // vistas a sprint nao entra na contagem, e ela sai logo.
-  const contagemSabeASprint = !quadro || ciclo !== null || cicloFalhou
-  // A lista das sprints nao veio: o backlog e o quadro dizem, em vez de carregar para sempre.
-  const sprintsFalharam = sprintsLigadas && sprints.failed && (backlog || modoSprint)
-  // O quadro sem sprint em andamento nao tem o que filtrar nem arrastar: a barra sai.
-  const quadroSemSprint =
-    modoSprint && (sprintsFalharam || (sprints.sprints !== null && sprints.ativa === null))
-  // O filtro "Sprint" da lista oferece tambem as concluidas, lidas a parte so para ele:
-  // o Backlog, o lote, o card novo e o card aberto ficam com as abertas.
-  const sprintsDoFiltro = useSprintsForFilter(
-    project.PublicId,
-    sprintsLigadas && !quadro && !backlog,
-    sprints.sprints,
-  )
+  /**
+   * **A sprint da Lista e do Quadro**, com as sprints ligadas: a em andamento; sem ela, a
+   * proxima planejada (assim que a sprint e criada, os cards dela aparecem); sem nenhuma
+   * aberta, o backlog. O Backlog e as concluidas tem as abas delas.
+   */
+  const sprintAtual: SprintViewModel | null =
+    sprintsLigadas && sprints.sprints !== null
+      ? (sprints.ativa ?? sprints.sprints.find((sprint) => sprint.State === 'Planned') ?? null)
+      : null
+  /** O recorte que a leitura leva: a em andamento, a planejada, ou todo card sem sprint. */
+  const recorteDaSprint: string | undefined =
+    !sprintsLigadas || sprints.sprints === null
+      ? undefined
+      : sprintAtual === null
+        ? 'none'
+        : sprintAtual.State === 'Active'
+          ? 'active'
+          : sprintAtual.PublicId
+  /** O card esta na sprint que a Lista e o Quadro mostram? Sem as sprints, todos estao. */
+  const naSprintDaTela = (sprint: { PublicId: string; State: string } | null | undefined) =>
+    recorteDaSprint === undefined
+      ? true
+      : recorteDaSprint === 'none'
+        ? !sprint
+        : recorteDaSprint === 'active'
+          ? sprint?.State === 'Active'
+          : sprint?.PublicId === recorteDaSprint
+  // A lista, o quadro e a contagem esperam saber o que mostrar: o ciclo diz se ha sprint e,
+  // com ela, a lista das sprints diz qual. Lidos antes, sairiam sem o recorte e de novo com
+  // ele, e a tela piscava com os cards de todas as sprints.
+  const contagemSabeASprint =
+    (ciclo !== null || cicloFalhou) &&
+    (!sprintsLigadas || sprints.sprints !== null || sprints.failed)
+  // A lista das sprints nao veio: a tela diz, em vez de carregar para sempre.
+  const sprintsFalharam = sprintsLigadas && sprints.failed && !concluidas
+  // O quadro sem saber a sprint nao tem o que filtrar nem arrastar: a barra sai.
+  const quadroSemSprint = quadro && sprintsFalharam
 
   // Os filtros da tela — os mesmos na lista, no quadro e na contagem das colunas. O
   // endereco vence o lembrado na aba: o link com os filtros mostra a vista de quem o
@@ -264,15 +292,15 @@ export function ReportsScreen() {
   const cardAberto = useOutlet() !== null
   useFiltersInAddress(filtros.view, filtros.applyView, !cardAberto)
   const comFiltro = filtros.key !== ''
-  // O que so a lista recorta — as colunas e a sprint —, lembrado com os filtros.
+  // O que so a lista recorta, as colunas, lembrado com os filtros. A sprint nao: com as
+  // sprints ligadas, a lista e a da sprint da tela.
   const colunasDaLista = filtros.list.columns
-  const sprintDaLista = sprintsLigadas ? filtros.list.sprint : null
-  const comFiltroNaLista = comFiltro || colunasDaLista.length > 0 || sprintDaLista !== null
-  // A chave do que vale para a lista: os filtros, as colunas, a sprint e a ordem. Vazia
-  // quando e a lista de sempre — e so ai o card novo entra no topo sem reler.
+  const comFiltroNaLista = comFiltro || colunasDaLista.length > 0
+  // A chave do que vale para a lista: os filtros, as colunas, a ordem e a sprint da tela.
+  // Vazia quando e a lista de sempre, e so ai o card novo entra no topo sem reler.
   const chaveDaLista =
-    comFiltroNaLista || filtros.sort
-      ? JSON.stringify([filtros.key, [...colunasDaLista].sort(), sprintDaLista, filtros.sort])
+    comFiltroNaLista || filtros.sort || recorteDaSprint
+      ? JSON.stringify([filtros.key, [...colunasDaLista].sort(), recorteDaSprint, filtros.sort])
       : ''
   /** O "Ver na lista" do quadro e o "Ver todos" do vazio: uma coluna so, ou nenhuma. */
   const setFiltro = (chave: string | null) =>
@@ -326,7 +354,7 @@ export function ReportsScreen() {
   filtrosDaContagem.current = {
     aplicados: filtros.applied,
     ligado: comFiltro,
-    sprint: sprintDoQuadro,
+    sprint: recorteDaSprint,
   }
   const {
     data: contagensLidas,
@@ -361,7 +389,7 @@ export function ReportsScreen() {
   // **A lista em blocos** (ver `useGroupedReportList`): cada bloco e lido com o recorte
   // dele, e a fonte dos blocos (as colunas, o time, as prioridades, os tipos) vem antes.
   // A fonte que falha devolve a tabela corrida, em vez de uma lista que nunca chega.
-  const naLista = !quadro && !backlog
+  const naLista = !quadro && !backlog && !concluidas
   const pessoasDosBlocos = useAsyncResource(
     useCallback(
       async () =>
@@ -395,9 +423,12 @@ export function ReportsScreen() {
     (blocosDaLista === 'priority' && prioridadesDosBlocos.failed) ||
     (blocosDaLista === 'type' && tiposDosBlocos.failed)
   const emBlocos = naLista && blocosDaLista !== 'none' && !fonteFalhou
+  // Enquanto o ciclo nao diz se ha sprint, os blocos esperam: sem isso, o projeto em Scrum
+  // lia os blocos por coluna e logo trocava para os por sprint.
+  const cicloSabido = ciclo !== null || cicloFalhou
   const definicoesDosBlocos = useMemo(
     () =>
-      emBlocos
+      emBlocos && cicloSabido
         ? buildListGroups(
             blocosDaLista,
             {
@@ -416,6 +447,7 @@ export function ReportsScreen() {
         : null,
     [
       emBlocos,
+      cicloSabido,
       blocosDaLista,
       contagens,
       pessoasDosBlocos.data,
@@ -432,24 +464,24 @@ export function ReportsScreen() {
     project.PublicId,
     null,
     false,
-    naLista && !emBlocos,
+    naLista && !emBlocos && contagemSabeASprint,
     filtros.applied,
     chaveDaLista,
     {
       columns: colunasDaLista,
-      sprint: sprintDaLista ?? undefined,
+      sprint: recorteDaSprint,
       sort: filtros.sort ?? undefined,
     },
   )
   const listaEmBlocos = useGroupedReportList({
     publicId: project.PublicId,
-    enabled: emBlocos,
+    enabled: emBlocos && contagemSabeASprint,
     by: blocosDaLista,
     definitions: definicoesDosBlocos,
     filters: filtros.applied,
     filtersKey: filtros.key,
     sort: filtros.sort ?? null,
-    sprint: sprintDaLista,
+    sprint: recorteDaSprint ?? null,
   })
   const {
     reports,
@@ -479,7 +511,7 @@ export function ReportsScreen() {
     : []
   // A lista relendo com outro filtro, ou a busca esperando a pessoa parar de digitar:
   // a tabela esmaece, o campo diz "Buscando…" e o lote espera.
-  const buscando = !quadro && !backlog && (relendoALista || filtros.typing)
+  const buscando = naLista && (relendoALista || filtros.typing)
 
   // Os arquivados, no modal: lista e filtros so deles, lidos so com ele aberto. A lista de
   // tras e os filtros da tela nao mudam com o que se procura la.
@@ -499,7 +531,7 @@ export function ReportsScreen() {
   // com os dados de antes. Ao chegar, as linhas entram juntas e a area muda de altura com
   // transicao (ver `AlturaSuave`), em vez de saltar.
   const trocaNaTela = useTrocaQuandoChegar(
-    JSON.stringify([filtros.applied, filtros.sort, colunasDaLista, sprintDaLista]),
+    JSON.stringify([filtros.applied, filtros.sort, colunasDaLista, recorteDaSprint]),
     reports,
     buscando,
   )
@@ -531,11 +563,11 @@ export function ReportsScreen() {
               linhas: await projectReportService.listReportCounts(
                 project.PublicId,
                 undefined,
-                sprintDoQuadro,
+                recorteDaSprint,
               ),
             }
           : null,
-      [project.PublicId, comFiltroNoQuadro, sprintDoQuadro, contagemSabeASprint],
+      [project.PublicId, comFiltroNoQuadro, recorteDaSprint, contagemSabeASprint],
     ),
   )
   /**
@@ -573,16 +605,16 @@ export function ReportsScreen() {
     },
     [destacar, anunciar],
   )
-  // A sprint entra na chave: ligar, desligar ou trocar de vista rele as colunas.
-  const chaveDoQuadro = `${comFiltro ? filtros.key : ''}${sprintDoQuadro ? '|sprint' : ''}`
+  // A sprint da tela entra na chave: ligar, desligar, iniciar ou concluir rele as colunas.
+  const chaveDoQuadro = `${comFiltro ? filtros.key : ''}${recorteDaSprint ? `|${recorteDaSprint}` : ''}`
   const board = useBoard(
     project.PublicId,
     colunasDoQuadro,
-    quadro && (!modoSprint || sprints.ativa !== null),
+    quadro && contagemSabeASprint && !sprintsFalharam,
     acender,
     filtros.applied,
     chaveDoQuadro,
-    sprintDoQuadro,
+    recorteDaSprint,
   )
 
   // O filtro mudou: a contagem das colunas e relida, sem tirar o quadro da tela. Antes
@@ -722,9 +754,12 @@ export function ReportsScreen() {
     }
     apply(mudou)
     board.apply(mudou)
-    // Com a sprint ligada, o card que saiu da sprint em andamento sai do quadro: a
-    // coluna dele e relida com o recorte.
-    if (modoSprint && mudou.Sprint?.State !== 'Active') board.remoteChange(mudou.PublicId, null)
+    // Com a sprint ligada, o card que saiu da sprint da tela sai do quadro (a coluna dele e
+    // relida com o recorte) e da lista.
+    if (!naSprintDaTela(mudou.Sprint)) {
+      if (quadro) board.remoteChange(mudou.PublicId, null)
+      else juntarLista()
+    }
     if (sprintsLigadas) {
       sprints.revalidate()
       mexeuNoBacklog()
@@ -765,7 +800,7 @@ export function ReportsScreen() {
    * esta na lista, ou nulo quando nao da para saber (outra vista, a leitura falhou).
    */
   const entrarNaLista = async (card: ReportSummaryViewModel): Promise<boolean | null> => {
-    if (quadro || backlog) return null
+    if (!naLista) return null
     if (chaveDaLista === '' && !emBlocos) {
       prepend(card)
       return true
@@ -786,12 +821,13 @@ export function ReportsScreen() {
   ) => {
     const abrir = { label: 'Abrir', run: () => navigate(card.PublicId) }
     const onde = sprintsLigadas ? (card.Sprint ? ` na ${card.Sprint.Name}` : ' no backlog') : ''
-    const ativa = sprints.ativa
-    if (quadro && !noQuadro) {
+    const atual = sprintAtual
+    // Fora da sprint da tela: nem a lista nem o quadro o mostram, e o aviso leva para ela.
+    if ((quadro && !noQuadro) || (!quadro && !naSprintDaTela(card.Sprint))) {
       toast.done(
-        `#${card.Number} criado${onde}, e não aparece no quadro da sprint.`,
-        ativa
-          ? { action: { label: `Levar para a ${ativa.Name}`, run: () => levarParaASprint(card) } }
+        `#${card.Number} criado${onde}, e não aparece ${quadro ? 'no quadro' : 'na lista'} da sprint.`,
+        atual
+          ? { action: { label: `Levar para a ${atual.Name}`, run: () => levarParaASprint(card) } }
           : { action: abrir },
       )
       return
@@ -808,15 +844,15 @@ export function ReportsScreen() {
     toast.done(`#${card.Number} criado${onde}.`, { action: abrir })
   }
 
-  /** O "Levar para a Sprint 2" do aviso: o card vai para a sprint do quadro, no fim dela. */
+  /** O "Levar para a Sprint 2" do aviso: o card vai para a sprint da tela, no fim dela. */
   const levarParaASprint = (card: ReportDetailViewModel) => {
-    const ativa = sprints.ativa
+    const ativa = sprintAtual
     if (!ativa) return
     projectReportService
       .setSprint(project.PublicId, card.PublicId, { SprintPublicId: ativa.PublicId })
       .then((movido) => {
-        board.insert(movido)
-        apply(movido)
+        if (quadro) board.insert(movido)
+        else juntarLista()
         sprints.revalidate()
         mexeuNoBacklog()
         renovarContagens()
@@ -837,16 +873,14 @@ export function ReportsScreen() {
     projeto: string
     total: number
   } | null>(null)
-  const somaDasColunas =
-    contagens && !sprintDoQuadro ? contagens.reduce((soma, linha) => soma + linha.Total, 0) : null
-  const contagemDaLista =
-    !quadro && !backlog
-      ? reports
-        ? total
-        : null
-      : colunasDaLista.length === 0 && sprintDaLista === null
-        ? somaDasColunas
-        : null
+  const somaDasColunas = contagens ? contagens.reduce((soma, linha) => soma + linha.Total, 0) : null
+  const contagemDaLista = naLista
+    ? reports
+      ? total
+      : null
+    : colunasDaLista.length === 0
+      ? somaDasColunas
+      : null
   const contagemNasAbas: Partial<Record<Vista, number | null>> = {
     lista: contagemDaLista,
     backlog: contagemDoBacklog?.projeto === project.PublicId ? contagemDoBacklog.total : null,
@@ -909,6 +943,21 @@ export function ReportsScreen() {
     evento.stopPropagation()
   }
 
+  /**
+   * A linha da sprint da tela, em cima da lista e do quadro: a em andamento (com o
+   * "Concluir"), a planejada (com o "Iniciar") ou, sem sprint aberta, o aviso do backlog.
+   */
+  const barraDaSprint = sprintAtual ? (
+    <SprintBar
+      sprint={sprintAtual}
+      aoConcluir={() => setConcluindo(true)}
+      aoIniciar={setIniciando}
+      aoIrAoBacklog={() => setVista('backlog')}
+    />
+  ) : sprintsLigadas && sprints.sprints !== null ? (
+    <BacklogBar aoIrAoBacklog={() => setVista('backlog')} />
+  ) : null
+
   const conteudo = (
     <>
       {failed && !quadro && (
@@ -928,7 +977,14 @@ export function ReportsScreen() {
         </div>
       )}
 
-      {sprintsFalharam ? (
+      {concluidas ? (
+        <CompletedSprints
+          projectPublicId={project.PublicId}
+          colunas={contagens}
+          soonDays={destaque}
+          versao={versaoDoBacklog}
+        />
+      ) : sprintsFalharam ? (
         <SprintsFailed aoTentar={sprints.reload} />
       ) : backlog ? (
         <SprintBacklog
@@ -946,12 +1002,6 @@ export function ReportsScreen() {
           searchInputId={`${painel}-busca`}
           aoContarBacklog={(total) => setContagemDoBacklog({ projeto: project.PublicId, total })}
         />
-      ) : quadro && modoSprint && sprints.sprints !== null && sprints.ativa === null ? (
-        <NoActiveSprint
-          proxima={sprints.sprints.find((sprint) => sprint.State === 'Planned') ?? null}
-          aoIniciar={setIniciando}
-          aoIrAoBacklog={() => setVista('backlog')}
-        />
       ) : quadro ? (
         colunasDoQuadro === null ? (
           contagensFalharam ? (
@@ -966,13 +1016,7 @@ export function ReportsScreen() {
           )
         ) : (
           <>
-            {modoSprint && sprints.ativa && (
-              <SprintBar
-                sprint={sprints.ativa}
-                aoConcluir={() => setConcluindo(true)}
-                aoIrAoBacklog={() => setVista('backlog')}
-              />
-            )}
+            {modoSprint && barraDaSprint}
             <ReportsBoard
               projectPublicId={project.PublicId}
               board={board}
@@ -991,7 +1035,7 @@ export function ReportsScreen() {
               // O campo do alto da coluna: o card ja nasceu na coluna (e, com a sprint
               // ligada, na sprint em andamento). Acende, e o leitor de tela ouve onde.
               aoCriadoNaColuna={(card, coluna) => {
-                if (!modoSprint || card.Sprint?.State === 'Active') board.insert(card)
+                if (naSprintDaTela(card.Sprint)) board.insert(card)
                 destacar(card.PublicId)
                 anunciar(`#${card.Number} criado em ${coluna}.`)
                 if (sprintsLigadas) {
@@ -1000,7 +1044,7 @@ export function ReportsScreen() {
                 }
                 renovarContagens()
               }}
-              sprintPublicId={modoSprint ? sprints.ativa?.PublicId : undefined}
+              sprintPublicId={modoSprint ? sprintAtual?.PublicId : undefined}
               destacados={destacados}
               agrupar={agrupar}
               prioridades={prioridades}
@@ -1012,12 +1056,15 @@ export function ReportsScreen() {
         )
       ) : (
         <AlturaSuave chave={trocaNaTela}>
+          {/* A sprint da lista, como no quadro: sem a linha, 1 card de um projeto com 24
+              parecia que o resto tinha sumido. */}
+          {barraDaSprint}
           {loading && <ReportsTableSkeleton />}
 
           {reports?.length === 0 && (
             <div className="max-w-170">
               {/* So uma coluna escolhida, e nada mais: o vazio e o daquela coluna. */}
-              {!comFiltro && sprintDaLista === null && colunasDaLista.length === 1 ? (
+              {!comFiltro && colunasDaLista.length === 1 ? (
                 <ColunaVazia
                   nome={nomeDaColuna(contagens, colunasDaLista[0] ?? '')}
                   aoVerTodos={() => setFiltro(null)}
@@ -1029,8 +1076,7 @@ export function ReportsScreen() {
                   outros={
                     filtros.activeShared -
                     (filtros.applied.search.trim() ? 1 : 0) +
-                    (colunasDaLista.length > 0 ? 1 : 0) +
-                    (sprintDaLista !== null ? 1 : 0)
+                    (colunasDaLista.length > 0 ? 1 : 0)
                   }
                   aoLimpar={filtros.clear}
                 />
@@ -1163,7 +1209,7 @@ export function ReportsScreen() {
               ? 'Veja os cards em lista ou no quadro, e organize o backlog das sprints.'
               : 'Veja os mesmos cards em lista ou no quadro, como preferir.',
           },
-          ...(!backlog
+          ...(!backlog && !concluidas
             ? [
                 {
                   alvo: 'vistas-salvas',
@@ -1172,7 +1218,7 @@ export function ReportsScreen() {
                 },
               ]
             : []),
-          ...(!backlog && !quadroSemSprint
+          ...(!backlog && !concluidas && !quadroSemSprint
             ? [
                 {
                   alvo: 'filtros',
@@ -1183,12 +1229,20 @@ export function ReportsScreen() {
             : []),
           {
             alvo: 'cards',
-            titulo: backlog ? 'O backlog' : quadro ? 'O quadro' : 'Os cards',
+            titulo: backlog
+              ? 'O backlog'
+              : concluidas
+                ? 'As sprints concluídas'
+                : quadro
+                  ? 'O quadro'
+                  : 'Os cards',
             texto: backlog
               ? 'Arraste para dar a ordem do time e leve os cards para a sprint.'
-              : quadro
-                ? 'Arraste um card entre as colunas, e quem relatou vê o andamento mudar.'
-                : 'Cada relato e cada tarefa do time, e um clique abre o card.',
+              : concluidas
+                ? 'O que cada sprint entregou, e os cards dela, só para consultar.'
+                : quadro
+                  ? 'Arraste um card entre as colunas, e quem relatou vê o andamento mudar.'
+                  : 'Cada relato e cada tarefa do time, e um clique abre o card.',
           },
           {
             alvo: 'arquivados',
@@ -1266,12 +1320,13 @@ export function ReportsScreen() {
             vista={vistaEfetiva}
             painel={painel}
             aoEscolher={setVista}
-            // Tambem enquanto o ciclo chega, com o backlog lembrado: a aba ja aparece marcada.
-            comBacklog={sprintsLigadas || vistaEfetiva === 'backlog'}
+            // Tambem enquanto o ciclo chega, com o backlog (ou as concluidas) lembrado: a aba ja
+            // aparece marcada.
+            comBacklog={sprintsLigadas || backlog || concluidas}
             contagens={contagemNasAbas}
           />
         </div>
-        {!backlog && (
+        {!backlog && !concluidas && (
           <div className="min-w-0 max-sm:w-full" {...guideTarget('vistas-salvas')}>
             <SavedViews
               projectPublicId={project.PublicId}
@@ -1281,22 +1336,21 @@ export function ReportsScreen() {
             />
           </div>
         )}
-        {!backlog && <div ref={setLugarDoLimpar} className="ml-auto flex min-w-0 max-sm:hidden" />}
+        {!backlog && !concluidas && (
+          <div ref={setLugarDoLimpar} className="ml-auto flex min-w-0 max-sm:hidden" />
+        )}
       </div>
 
       {/* O backlog tem a ordem do time, e nao recorte: os filtros sao da lista e do quadro.
           O backlog tem a busca dele, que esconde sem mudar a ordem. */}
-      {!backlog && !quadroSemSprint && (
+      {!backlog && !concluidas && !quadroSemSprint && (
         <div {...guideTarget('filtros')}>
           <WorkFilterBar
             projectPublicId={project.PublicId}
             filters={filtros.filters}
             // So contam os que valem aqui: no quadro, as colunas e a sprint da lista nao
             // valem, nem a sprint com as sprints desligadas.
-            active={
-              filtros.activeShared +
-              (quadro ? 0 : (colunasDaLista.length > 0 ? 1 : 0) + (sprintDaLista !== null ? 1 : 0))
-            }
+            active={filtros.activeShared + (quadro ? 0 : colunasDaLista.length > 0 ? 1 : 0)}
             onChange={filtros.setFilters}
             onClear={filtros.clear}
             // Na lista, a coluna, a sprint e a ordem moram na mesma barra: uma linha a
@@ -1310,7 +1364,9 @@ export function ReportsScreen() {
                     colunas: contagens,
                     colunasFalharam: contagensFalharam,
                     aoRecarregarColunas: recarregarContagens,
-                    sprints: sprintsLigadas ? sprintsDoFiltro : null,
+                    // A sprint nao e filtro da lista: com as sprints ligadas, a lista ja e a da
+                    // sprint da tela, e as outras estao no Backlog e nas concluidas.
+                    sprints: null,
                     ordem: filtros.sort,
                     aoOrdenar: filtros.setSort,
                     blocos: {
@@ -1471,12 +1527,12 @@ export function ReportsScreen() {
           // uma coluna do quadro cria na sprint em andamento, e o "Novo card", no backlog
           // — e a pessoa pode trocar.
           sprints={sprintsLigadas ? (sprints.sprints ?? []) : null}
-          sprintInicial={criando.coluna && modoSprint ? (sprints.ativa?.PublicId ?? null) : null}
+          sprintInicial={criando.coluna && modoSprint ? (sprintAtual?.PublicId ?? null) : null}
           aoCriar={(card) => {
             setCriando(null)
             // No topo da coluna dele no quadro — que, com a sprint ligada, so mostra a
             // sprint em andamento. Na lista, so se passar nos filtros.
-            const noQuadro = !modoSprint || card.Sprint?.State === 'Active'
+            const noQuadro = naSprintDaTela(card.Sprint)
             if (noQuadro) board.insert(card)
             // Pelo "Mais detalhes" de uma coluna do quadro: o quadro rola ate ele, aceso.
             if (noQuadro && quadro && criando.coluna !== undefined) {
@@ -1674,12 +1730,14 @@ function Abas({
   /** O id do painel que as abas controlam. */
   painel: string
   aoEscolher: (vista: Vista) => void
-  /** Com a sprint ligada, a terceira aba. */
+  /** Com a sprint ligada, a terceira e a quarta aba: o backlog e as sprints concluidas. */
   comBacklog: boolean
   /** Quantos cards cada aba tem; sem a aba, ou nulo, ainda nao se sabe. */
   contagens?: Partial<Record<Vista, number | null>>
 }) {
-  const opcoes: Vista[] = comBacklog ? ['lista', 'quadro', 'backlog'] : ['lista', 'quadro']
+  const opcoes: Vista[] = comBacklog
+    ? ['lista', 'quadro', 'backlog', 'concluidas']
+    : ['lista', 'quadro']
   const botoes = useRef<Partial<Record<Vista, HTMLButtonElement | null>>>({})
 
   const teclas = (evento: KeyboardEvent, atual: Vista) => {
@@ -1723,7 +1781,7 @@ function Abas({
               : 'border-transparent text-fg-muted hover:text-fg',
           )}
         >
-          {opcao === 'lista' ? 'Lista' : opcao === 'quadro' ? 'Quadro' : 'Backlog'}
+          {NOME_DA_ABA[opcao]}
           {typeof contagens[opcao] === 'number' && (
             <span className="font-normal text-fg-muted tabular-nums">{contagens[opcao]}</span>
           )}

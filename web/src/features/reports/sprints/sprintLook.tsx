@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useId, useState } from 'react'
 import {
   MAX_SPRINT_GOAL_LENGTH,
   MAX_SPRINT_NAME_LENGTH,
@@ -38,55 +38,6 @@ export function useSprints(projectPublicId: string, enabled: boolean) {
   )
   const ativa = data?.find((sprint) => sprint.State === 'Active') ?? null
   return { sprints: data, ativa, failed, reload, revalidate }
-}
-
-/**
- * As sprints do filtro "Sprint" da lista: as que nao fecharam e, depois delas, as
- * concluidas, da mais recente para a mais antiga — lidas a parte (`closed`), so com
- * `enabled` (a lista na tela, com as sprints ligadas). O Backlog, o quadro e o card
- * continuam com `useSprints`, sem as concluidas: a concluida nao recebe card.
- *
- * `abertas` e a leitura de `useSprints`, que a tela ja renova a cada mudanca. Quando
- * muda o que o filtro mostra — uma sprint nova, apagada, renomeada, iniciada ou
- * concluida —, esta lista e relida por tras, sem sair da tela: a sprint que acabou de
- * ser concluida passa para o grupo das concluidas, e o filtro nela continua. Os
- * numeros (cards e pontos) nao contam: o filtro so mostra o nome.
- *
- * Nula enquanto le, e sem `enabled`. Falhando, fica com as abertas: da para filtrar
- * por elas, e a concluida escolhida antes sai do filtro, como a apagada.
- */
-export function useSprintsForFilter(
-  projectPublicId: string,
-  enabled: boolean,
-  abertas: SprintViewModel[] | null,
-): SprintViewModel[] | null {
-  const { data, failed, revalidate } = useAsyncResource(
-    useCallback(
-      async () =>
-        enabled ? await sprintService.listSprints(projectPublicId, { closed: true }) : null,
-      [projectPublicId, enabled],
-    ),
-  )
-
-  // So com `enabled`: desligada, a leitura das abertas (vazia, ou a de antes) nao conta.
-  const assinatura = enabled
-    ? (abertas?.map((sprint) => `${sprint.PublicId}:${sprint.State}:${sprint.Name}`).join('|') ??
-      null)
-    : null
-  const vista = useRef(assinatura)
-  useEffect(() => {
-    // Sem a lista (desligada, ou lida do zero): a proxima leitura e a primeira de novo.
-    if (assinatura === null) {
-      vista.current = null
-      return
-    }
-    // A primeira leitura das abertas nao rele: esta lista acabou de ser lida junto.
-    if (vista.current !== null && vista.current !== assinatura) revalidate()
-    vista.current = assinatura
-  }, [assinatura, revalidate])
-
-  if (!enabled) return null
-  return data ?? (failed ? abertas : null)
 }
 
 /** "4 cards e 13 pontos" — ou so "4 cards", quando ninguem estimou. */
@@ -182,33 +133,42 @@ export function timeLeftText(endsOn: string): string {
 export function SprintBar({
   sprint,
   aoConcluir,
+  aoIniciar,
   aoIrAoBacklog,
 }: {
+  /** A sprint da Lista e do Quadro: a em andamento ou, sem ela, a proxima planejada. */
   sprint: SprintViewModel
   aoConcluir: () => void
+  /** A planejada se inicia daqui: ainda nao ha nenhuma em andamento. */
+  aoIniciar?: (sprint: SprintViewModel) => void
   /**
    * O quadro com sprint mostra so a sprint: sem dizer isso, 1 card na tela de um projeto
    * com 24 parecia que o resto tinha sumido.
    */
   aoIrAoBacklog?: () => void
 }) {
-  const passou = daysLeft(sprint.EndsOn) < 0
+  const planejada = sprint.State === 'Planned'
+  const passou = !planejada && daysLeft(sprint.EndsOn) < 0
   return (
     // **Uma linha so, sem caixa**: o quadro tem a altura que sobra da tela, e a caixa de
     // duas linhas (com a frase do Backlog embaixo) tirava dele uns 40 px a toa. O objetivo
     // corta com reticencias e aparece inteiro no `title`; a frase do Backlog sai quando
     // falta largura (no celular a aba Backlog esta logo acima).
     <section
-      aria-label={`Sprint em andamento: ${sprint.Name}`}
+      aria-label={`${planejada ? 'Sprint planejada' : 'Sprint em andamento'}: ${sprint.Name}`}
       className="@container mb-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1"
     >
       <p className="flex min-w-0 flex-1 items-baseline gap-x-2">
         <span className="flex-none font-semibold text-body text-fg">{sprint.Name}</span>
         <span className="flex-none whitespace-nowrap text-detail text-fg-muted">
           {sprintDates(sprint)},{' '}
-          <span className={passou ? 'text-chip-red-fg' : undefined}>
-            {timeLeftText(sprint.EndsOn)}
-          </span>
+          {planejada ? (
+            'planejada'
+          ) : (
+            <span className={passou ? 'text-chip-red-fg' : undefined}>
+              {timeLeftText(sprint.EndsOn)}
+            </span>
+          )}
         </span>
         {sprint.Goal && (
           <span className="min-w-0 truncate text-detail text-fg-muted" title={sprint.Goal}>
@@ -234,45 +194,45 @@ export function SprintBar({
           {sprint.Points > 0 &&
             `, ${formatPoints(sprint.DonePoints)} de ${pointsText(sprint.Points)}`}
         </span>
-        <Button size="sm" onClick={aoConcluir}>
-          Concluir sprint
-        </Button>
+        {planejada ? (
+          aoIniciar && (
+            <Button size="sm" onClick={() => aoIniciar(sprint)}>
+              Iniciar sprint
+            </Button>
+          )
+        ) : (
+          <Button size="sm" onClick={aoConcluir}>
+            Concluir sprint
+          </Button>
+        )}
       </div>
     </section>
   )
 }
 
 /**
- * Sem sprint em andamento, o quadro diz isso e por que esta vazio — os cards estao no
- * backlog, nada se perdeu — e oferece o proximo passo: iniciar a planejada que vem, ou
- * ir ao backlog, onde se cria a primeira.
+ * **Sem sprint aberta, a Lista e o Quadro mostram o backlog**, e esta linha diz isso: sem
+ * ela, quem ligou as sprints nao entenderia por que nada mudou. O caminho e o Backlog, onde
+ * a sprint e criada.
  */
-export function NoActiveSprint({
-  proxima,
-  aoIniciar,
-  aoIrAoBacklog,
-}: {
-  /** A primeira planejada, quando ha; nula sem nenhuma. */
-  proxima: SprintViewModel | null
-  aoIniciar: (sprint: SprintViewModel) => void
-  aoIrAoBacklog: () => void
-}) {
+export function BacklogBar({ aoIrAoBacklog }: { aoIrAoBacklog: () => void }) {
   return (
-    <div className="max-w-170 rounded-xl border border-border border-dashed bg-surface-raised p-6">
-      <p className="mb-3.5 text-detail text-fg-muted leading-relaxed">
-        {proxima
-          ? 'Nenhuma sprint em andamento. O quadro mostra só a sprint em andamento: os cards em trabalho estão no Backlog e nas sprints planejadas.'
-          : 'Nenhuma sprint em andamento. O quadro mostra só a sprint em andamento: os cards em trabalho estão no Backlog. Lá, crie a primeira sprint, leve para ela os cards desta semana e inicie.'}
+    <section
+      aria-label="Sem sprint aberta"
+      className="mb-3 flex min-w-0 flex-wrap items-center gap-x-2"
+    >
+      <p className="text-detail text-fg-muted">
+        Sem sprint aberta, aqui estão os cards do backlog, e a próxima sprint se cria no{' '}
+        <button
+          type="button"
+          onClick={aoIrAoBacklog}
+          className="cursor-pointer text-fg underline underline-offset-4 transition-colors hover:text-fg-muted"
+        >
+          Backlog
+        </button>
+        .
       </p>
-      <div className="flex flex-wrap gap-2">
-        {proxima && (
-          <Button variant="primary" onClick={() => aoIniciar(proxima)}>
-            Iniciar a {proxima.Name}
-          </Button>
-        )}
-        <Button onClick={aoIrAoBacklog}>Ir para o Backlog</Button>
-      </div>
-    </div>
+    </section>
   )
 }
 

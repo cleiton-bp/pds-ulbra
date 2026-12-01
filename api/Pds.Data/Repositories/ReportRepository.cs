@@ -923,6 +923,11 @@ public class ReportRepository : BaseRepository<Report, DataContext>, IReportRepo
                     // ele, e sem ele ela nao teria lugar nenhum.
                     cards = cards.Where(NoBacklog()).Where(AbertoOuComSubtarefaAberta());
                     break;
+                case SprintScopeKind.None:
+                    // Todo card sem sprint, o que terminou tambem: cada card da lista por
+                    // sprint mora num bloco so.
+                    cards = cards.Where(report => report.SprintId == null);
+                    break;
                 default:
                     var id = sprint.SprintId;
                     cards = cards.Where(report => report.SprintId == id);

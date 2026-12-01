@@ -308,6 +308,7 @@ beforeEach(() => {
   window.localStorage.clear()
   // Estes testes sao da tabela corrida: a lista em blocos tem os testes dela.
   window.localStorage.setItem('pds.web.trabalho.lista-blocos', 'none')
+  window.localStorage.setItem('pds.web.trabalho.lista-blocos.sprints', 'none')
 })
 
 /** Abre um menu da barra de filtros (os campos de lista, pelo "Filtrar"). */
@@ -350,6 +351,7 @@ describe('ReportsScreen', () => {
     window.localStorage.clear()
     // Estes testes sao da tabela corrida: a lista em blocos tem os testes dela.
     window.localStorage.setItem('pds.web.trabalho.lista-blocos', 'none')
+    window.localStorage.setItem('pds.web.trabalho.lista-blocos.sprints', 'none')
   })
 
   it('a linha diz o tipo, o numero, o texto e a coluna; protocolo e pagina ficam no card aberto', async () => {
@@ -1828,6 +1830,7 @@ describe('o quadro', () => {
     window.localStorage.clear()
     // Estes testes sao da tabela corrida: a lista em blocos tem os testes dela.
     window.localStorage.setItem('pds.web.trabalho.lista-blocos', 'none')
+    window.localStorage.setItem('pds.web.trabalho.lista-blocos.sprints', 'none')
   })
 
   /** Uma coluna por chamada: a lista responde o recorte pedido. */
@@ -2163,6 +2166,7 @@ describe('o tempo real', () => {
     window.localStorage.clear()
     // Estes testes sao da tabela corrida: a lista em blocos tem os testes dela.
     window.localStorage.setItem('pds.web.trabalho.lista-blocos', 'none')
+    window.localStorage.setItem('pds.web.trabalho.lista-blocos.sprints', 'none')
   })
 
   const cardMudou = (ReportPublicId: string, StatePublicId: string | null, Archived = false) =>
@@ -2500,6 +2504,7 @@ describe('os filtros e a busca', () => {
     window.localStorage.clear()
     // Estes testes sao da tabela corrida: a lista em blocos tem os testes dela.
     window.localStorage.setItem('pds.web.trabalho.lista-blocos', 'none')
+    window.localStorage.setItem('pds.web.trabalho.lista-blocos.sprints', 'none')
     window.sessionStorage.clear()
   })
 

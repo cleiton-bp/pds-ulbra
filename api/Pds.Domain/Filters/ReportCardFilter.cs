@@ -33,7 +33,7 @@ namespace Pds.Domain.Filters;
 /// Sem <paramref name="ParentId"/>, as subtarefas vem junto, como cards proprios, e o pai
 /// nao entra mais por elas. So a busca de quem vincula cards usa.
 /// </param>
-/// <param name="Sprint">O recorte de sprint: a em andamento, o backlog, ou uma sprint.</param>
+/// <param name="Sprint">O recorte de sprint: a em andamento, o backlog, os sem sprint, ou uma sprint.</param>
 /// <param name="OpenOnly">
 /// So o que nao terminou — o "Em aberto" da tela: sai o relato encerrado e o card na
 /// ultima coluna, pela mesma regra do vencido.
@@ -88,6 +88,12 @@ public enum SprintScopeKind
 
     /// <summary>Uma sprint: a lista dela no backlog.</summary>
     Specific,
+
+    /// <summary>
+    /// Sem sprint, terminado ou nao: o bloco "Backlog" da lista por sprint. Com o recorte
+    /// do backlog, o card que terminou sem sprint nao estaria em bloco nenhum.
+    /// </summary>
+    None,
 }
 
 /// <summary>O recorte de sprint da lista. Na <see cref="SprintScopeKind.Specific"/>, a sprint.</summary>

@@ -77,7 +77,7 @@ GET /projects/2be49b28-.../reports?open=true&amp;column=e12fef6c-...&amp;column=
   <tr><td><code>open</code></td><td><code>true</code>: só o que não terminou; o "Em aberto"</td></tr>
   <tr><td><code>origin</code></td><td><code>blocked</code>: só os relatos com a origem bloqueada; a mesma regra do <code>BlockedOrigin</code> de cada card</td></tr>
   <tr><td><code>column</code></td><td>O identificador da coluna, ou <code>none</code> (sem coluna); basta o card estar numa delas. Não é o <code>state</code>, que é o recorte de uma coluna só, o do quadro</td></tr>
-  <tr><td><code>sprint</code></td><td><code>active</code>, <code>backlog</code> ou o identificador de uma sprint, a concluída também</td></tr>
+  <tr><td><code>sprint</code></td><td><code>active</code>, <code>backlog</code>, <code>none</code> (todo card sem sprint, o que terminou também) ou o identificador de uma sprint, a concluída também</td></tr>
   <tr><td><code>q</code></td><td>A busca, até 200 caracteres. O pai também vem pelo título ou pela descrição de uma subtarefa</td></tr>
   <tr><td><code>sort</code> e <code>dir</code></td><td>Só na lista: <code>number</code>, <code>state</code>, <code>assignee</code>, <code>priority</code>, <code>due</code>, <code>created</code> ou <code>updated</code>, com <code>dir</code> <code>asc</code> (o padrão) ou <code>desc</code>. Sem <code>sort</code>, do mais novo para o mais antigo</td></tr>
 </table>

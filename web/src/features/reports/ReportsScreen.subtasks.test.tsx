@@ -248,6 +248,7 @@ describe('a subtarefa fica dentro do pai', () => {
     window.localStorage.clear()
     // Estes testes sao da tabela corrida: a lista em blocos tem os testes dela.
     window.localStorage.setItem('pds.web.trabalho.lista-blocos', 'none')
+    window.localStorage.setItem('pds.web.trabalho.lista-blocos.sprints', 'none')
     window.sessionStorage.clear()
   })
 

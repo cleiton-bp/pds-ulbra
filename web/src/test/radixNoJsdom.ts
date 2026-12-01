@@ -52,12 +52,19 @@ export function instalarRemendosDoRadix() {
  * `change`: abre-se o gatilho e clica-se na opcao, que e o que a pessoa faz.
  */
 export async function escolherNoSelect(
-  screen: { getByRole: (role: string, options?: { name?: string | RegExp }) => HTMLElement },
+  screen: {
+    getByRole: (role: string, options?: { name?: string | RegExp }) => HTMLElement
+    findByRole?: (role: string, options?: { name?: string | RegExp }) => Promise<HTMLElement>
+  },
   fireEvent: { pointerDown: (el: Element, init?: object) => void; click: (el: Element) => void },
   nomeDoCampo: string,
   rotuloDaOpcao: string | RegExp,
 ) {
-  const gatilho = screen.getByRole('combobox', { name: nomeDoCampo })
+  // **Espera o seletor aparecer**, como a pessoa espera: o da coluna so existe quando a
+  // contagem das colunas chega, e ela pode vir depois do card abrir.
+  const gatilho = screen.findByRole
+    ? await screen.findByRole('combobox', { name: nomeDoCampo })
+    : screen.getByRole('combobox', { name: nomeDoCampo })
 
   // O Radix abre no `pointerdown`, e nao no clique.
   fireEvent.pointerDown(gatilho, { button: 0, ctrlKey: false, pointerType: 'mouse' })

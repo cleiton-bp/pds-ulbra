@@ -1,15 +1,6 @@
 // @vitest-environment jsdom
 
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  renderHook,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReportSummaryViewModel, SprintViewModel } from '@/contracts'
@@ -20,16 +11,15 @@ import { ReportHistory } from '@/features/reports/ReportHistory'
 import { SprintBacklog } from '@/features/reports/sprints/SprintBacklog'
 import {
   addDays,
+  BacklogBar,
   CloseSprintDialog,
   daysLeft,
-  NoActiveSprint,
   SprintBar,
   SprintDialog,
   SprintsFailed,
   sprintDates,
   timeLeftText,
   todayIso,
-  useSprintsForFilter,
 } from '@/features/reports/sprints/sprintLook'
 import { useToastStore } from '@/shared/components/toastStore'
 import { fraseDoHistorico } from '@/test/historicoEmPedacos'
@@ -1443,25 +1433,25 @@ describe('o backlog por dentro', () => {
   })
 })
 
-describe('o quadro sem sprint em andamento', () => {
-  it('diz por que esta vazio e oferece o proximo passo: iniciar a planejada, ou ir ao backlog', () => {
-    const proxima = sprint({ PublicId: 's-2', Name: 'Sprint 2', State: 'Planned' })
+describe('a linha da sprint da Lista e do Quadro', () => {
+  it('a planejada diz que e planejada e oferece iniciar; a em andamento, concluir', () => {
+    const planejada = sprint({ PublicId: 's-2', Name: 'Sprint 2', State: 'Planned' })
     const aoIniciar = vi.fn()
-    const aoIrAoBacklog = vi.fn()
-    render(<NoActiveSprint proxima={proxima} aoIniciar={aoIniciar} aoIrAoBacklog={aoIrAoBacklog} />)
-    expect(
-      screen.getByText(/os cards em trabalho estão no Backlog e nas sprints planejadas\.$/),
-    ).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Iniciar a Sprint 2' }))
-    expect(aoIniciar).toHaveBeenCalledWith(proxima)
-    fireEvent.click(screen.getByRole('button', { name: 'Ir para o Backlog' }))
-    expect(aoIrAoBacklog).toHaveBeenCalled()
+    const aoConcluir = vi.fn()
+    render(<SprintBar sprint={planejada} aoConcluir={aoConcluir} aoIniciar={aoIniciar} />)
+    const linha = screen.getByRole('region', { name: 'Sprint planejada: Sprint 2' })
+    expect(linha.textContent).toContain('planejada')
+    expect(within(linha).queryByRole('button', { name: 'Concluir sprint' })).toBeNull()
+    fireEvent.click(within(linha).getByRole('button', { name: 'Iniciar sprint' }))
+    expect(aoIniciar).toHaveBeenCalledWith(planejada)
+  })
 
-    cleanup()
-    // Sem planejada, ensina onde criar a primeira — e nao oferece iniciar.
-    render(<NoActiveSprint proxima={null} aoIniciar={aoIniciar} aoIrAoBacklog={aoIrAoBacklog} />)
-    expect(screen.getByText(/Lá, crie a primeira sprint/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /^Iniciar/ })).toBeNull()
+  it('sem sprint aberta, diz que ali estao os cards do backlog e leva ao Backlog', () => {
+    const aoIrAoBacklog = vi.fn()
+    render(<BacklogBar aoIrAoBacklog={aoIrAoBacklog} />)
+    expect(screen.getByText(/Sem sprint aberta, aqui estão os cards do backlog/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Backlog' }))
+    expect(aoIrAoBacklog).toHaveBeenCalled()
   })
 
   it('as sprints que nao vieram: diz, em vez de carregar para sempre, e tenta de novo', () => {
@@ -1474,61 +1464,5 @@ describe('o quadro sem sprint em andamento', () => {
     ).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     expect(aoTentar).toHaveBeenCalled()
-  })
-})
-
-describe('as sprints do filtro da lista', () => {
-  const concluida = sprint({ PublicId: 's-0', Number: 0, Name: 'Sprint 0', State: 'Closed' })
-  const abertas = [sprint(), sprint({ PublicId: 's-2', Name: 'Sprint 2', State: 'Planned' })]
-
-  it('le as concluidas a parte, so ligado; rele quando muda o que as abertas mostram', async () => {
-    dublê.listarSprints.mockResolvedValue([...abertas, concluida])
-    const { result, rerender } = renderHook(
-      ({ ligado, lidas }: { ligado: boolean; lidas: SprintViewModel[] | null }) =>
-        useSprintsForFilter('p-1', ligado, lidas),
-      { initialProps: { ligado: false, lidas: abertas } },
-    )
-    // Desligado (fora da Lista, ou sem as sprints): nada lido.
-    expect(result.current).toBeNull()
-    expect(dublê.listarSprints).not.toHaveBeenCalled()
-
-    rerender({ ligado: true, lidas: abertas })
-    await waitFor(() => expect(result.current).toEqual([...abertas, concluida]))
-    expect(dublê.listarSprints).toHaveBeenCalledWith('p-1', { closed: true })
-    expect(dublê.listarSprints).toHaveBeenCalledTimes(1)
-
-    // As abertas relidas iguais (outra lista, o mesmo conteudo): nada a reler.
-    rerender({ ligado: true, lidas: abertas.map((item) => ({ ...item })) })
-    expect(dublê.listarSprints).toHaveBeenCalledTimes(1)
-
-    // A Sprint 1 foi concluida: as abertas mudaram, e esta lista e relida por tras —
-    // sem voltar a nula no meio (o filtro nela continua).
-    rerender({ ligado: true, lidas: [abertas[1] as SprintViewModel] })
-    expect(result.current).not.toBeNull()
-    await waitFor(() => expect(dublê.listarSprints).toHaveBeenCalledTimes(2))
-  })
-
-  it('ao ligar, as abertas que chegam pela primeira vez nao fazem reler', async () => {
-    // A tela abre com as sprints ainda desligadas (o Ciclo nao chegou): as abertas vem
-    // vazias; ligadas, sao lidas do zero (nulas) e chegam. Isso e a primeira leitura, e
-    // nao uma mudanca — antes, as concluidas eram lidas duas vezes a cada entrada na Lista.
-    dublê.listarSprints.mockResolvedValue([...abertas, concluida])
-    const { rerender } = renderHook(
-      ({ ligado, lidas }: { ligado: boolean; lidas: SprintViewModel[] | null }) =>
-        useSprintsForFilter('p-1', ligado, lidas),
-      { initialProps: { ligado: false, lidas: [] as SprintViewModel[] | null } },
-    )
-    rerender({ ligado: true, lidas: [] })
-    rerender({ ligado: true, lidas: null })
-    rerender({ ligado: true, lidas: abertas })
-    await waitFor(() => expect(dublê.listarSprints).toHaveBeenCalledTimes(1))
-    await new Promise((pronto) => setTimeout(pronto, 50))
-    expect(dublê.listarSprints).toHaveBeenCalledTimes(1)
-  })
-
-  it('falhando a leitura com as concluidas, fica com as abertas', async () => {
-    dublê.listarSprints.mockRejectedValue(new Error('fora do ar'))
-    const { result } = renderHook(() => useSprintsForFilter('p-1', true, abertas))
-    await waitFor(() => expect(result.current).toEqual(abertas))
   })
 })

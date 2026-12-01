@@ -151,8 +151,10 @@ public partial class ReportService
             return new SprintScope(SprintScopeKind.Active);
         if (pedido.Equals("backlog", StringComparison.OrdinalIgnoreCase))
             return new SprintScope(SprintScopeKind.Backlog);
+        if (pedido.Equals("none", StringComparison.OrdinalIgnoreCase))
+            return new SprintScope(SprintScopeKind.None);
         if (!Guid.TryParse(pedido, out var publicId))
-            throw new ArgumentException("Sprint invalida: use active, backlog ou o identificador da sprint.");
+            throw new ArgumentException("Sprint invalida: use active, backlog, none ou o identificador da sprint.");
 
         var sprint = await _unitOfWork.Sprints.FindAsync(projectId, publicId, cancellationToken)
                      ?? throw new KeyNotFoundException("Sprint nao encontrada neste projeto.");
