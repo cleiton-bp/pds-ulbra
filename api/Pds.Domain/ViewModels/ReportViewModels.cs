@@ -705,12 +705,18 @@ public record LiveTrackingAccess(
 /// percorrido tudo que esta antes seria contar uma historia que nao aconteceu.</para>
 /// </param>
 /// <param name="IsCurrent">O passo em que o relato esta agora.</param>
+/// <param name="ReplyReceived">
+/// O passo atual espera uma resposta de quem relatou, e ela ja respondeu depois de chegar
+/// nele. E um fato deste relato, e nao a marca da configuracao: a pagina troca o "esperando
+/// voce" por um "sua resposta chegou", ate o time mover o card.
+/// </param>
 public record PublicStageViewModel(
     string Label,
     string Description,
     string? NextStep,
     DateTime? ReachedAt,
-    bool IsCurrent);
+    bool IsCurrent,
+    bool ReplyReceived);
 
 /// <summary>
 /// O fim do relato, como quem o escreveu o le.

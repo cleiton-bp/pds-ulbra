@@ -94,4 +94,30 @@ public class ProjectMemberRepository : BaseRepository<ProjectMember, DataContext
 
         return donos.Concat(doTime).DistinctBy(user => user.Id).ToList();
     }
+
+    public async Task<IReadOnlyList<User>> ListTeamUsersWithoutSessionAsync(long projectId, long accountId, IReadOnlyCollection<long> userIds, CancellationToken cancellationToken = default)
+    {
+        if (userIds.Count == 0)
+            return [];
+
+        // As condicoes do filtro global reescritas a mao, como acima: a conta dona enxerga
+        // todos os projetos dela, e o time enxerga os em que esta.
+        var doTime = await Context.ProjectMembers
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(member => member.ProjectId == projectId
+                             && member.DeletedAt == null
+                             && member.Project.DeletedAt == null
+                             && userIds.Contains(member.UserId))
+            .Select(member => member.UserId)
+            .ToListAsync(cancellationToken);
+
+        return await Context.Users
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(user => userIds.Contains(user.Id)
+                           && user.DeletedAt == null
+                           && (user.AccountId == accountId || doTime.Contains(user.Id)))
+            .ToListAsync(cancellationToken);
+    }
 }

@@ -49,8 +49,9 @@
 <details class="mais">
   <summary>O sino e as preferências de aviso</summary>
   <p>Cada aviso traz quem fez, o card e o projeto. A pessoa recebe <code>Mention</code> (mencionada num
-  comentário interno, com o começo dele em <code>Comment</code>) e <code>Assignment</code> (escolhida
-  como responsável). Quem administra recebe também dois avisos do projeto, sem card (<code>Card</code> nulo):</p>
+  comentário interno, com o começo dele em <code>Comment</code>), <code>Assignment</code> (escolhida
+  como responsável) e <code>ReporterReplied</code> (quem relatou respondeu ao pedido de informação
+  de um card que ela pediu ou de que é responsável, sem quem fez). Quem administra recebe também dois avisos do projeto, sem card (<code>Card</code> nulo):</p>
   <ul>
     <li><code>OriginPending</code>: um domínio fora da lista mandou relato, que ficou retido. O domínio vem em <code>Subject</code> (nulo quando o relato não disse de onde veio). Um por domínio enquanto houver retido dele.</li>
     <li><code>ReportsPaused</code>: relatos demais pausaram uma camada, com <code>LimitScope</code> (<code>Reporter</code>, <code>Ip</code>, <code>Origin</code> ou <code>Project</code>), o domínio em <code>Subject</code> quando é ele, e <code>PausedUntil</code>. Um por pausa, nunca com IP.</li>

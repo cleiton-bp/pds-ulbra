@@ -20,4 +20,9 @@ public enum NotificationKindEnum
     /// projeto) ficaram pausados. Um por pausa, para quem administra.
     /// </summary>
     ReportsPaused,
+    /// <summary>
+    /// Quem relatou respondeu ao pedido de informacao. Para quem pediu e para quem esta com
+    /// o card: sem o aviso, a resposta esperava alguem abrir o card por acaso.
+    /// </summary>
+    ReporterReplied,
 }

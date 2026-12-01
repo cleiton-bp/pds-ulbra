@@ -4,7 +4,7 @@
 <div class="resumo">
   <strong>Em resumo</strong>
   <ul>
-    <li>Ser mencionado num comentário do time ou escolhido como responsável gera aviso no sino.</li>
+    <li>Ser mencionado num comentário do time, ser escolhido como responsável ou receber a resposta de quem relatou ao pedido de informação gera aviso no sino.</li>
     <li>Quem administra também recebe dois avisos do projeto: domínio novo e envios pausados.</li>
     <li>Os avisos ficam só no painel, e ninguém é avisado do que ele mesmo fez.</li>
   </ul>
@@ -15,6 +15,7 @@
 <div class="cartoes">
   <div><strong>Menção</strong><p>Alguém escreve <em>"@Ana, consegue olhar?"</em> num comentário entre o time.</p></div>
   <div><strong>Responsável</strong><p>Alguém escolhe a pessoa como responsável por um card.</p></div>
+  <div><strong>Resposta de quem relatou</strong><p>Quem relatou responde ao pedido de informação, e quem pediu e quem está com o card ficam sabendo.</p></div>
   <div><strong>Domínio novo</strong><p>"loja.com mandou um relato: permitir ou bloquear?", uma vez por domínio, levando a "Aguardando liberação".</p></div>
   <div><strong>Envios pausados</strong><p>"Muitos relatos vindos de loja.com: novos envios pausados por 15 min", uma vez por pausa, levando aos limites.</p></div>
 </div>
@@ -63,7 +64,7 @@ projeto.</p>
 
 <p>Cada pessoa escolhe no <strong>Perfil</strong> um som por tipo (Plim, Sino, Campainha, Gota,
 Bolha, Suave ou <em>Sem som</em>) e o volume, de 0 a 100. Escolher já grava, e um "Salvo." discreto
-confirma. De fábrica, a menção toca Plim, o responsável toca Sino, e o volume é 70.</p>
+confirma. De fábrica, a menção toca Plim, o responsável toca Sino, a resposta de quem relatou toca Bolha, e o volume é 70.</p>
 
 <p>Vale em qualquer projeto e computador, porque fica guardado na pessoa
 (<a href="#/modelagem/avisos">user_notification_sounds</a>). Os sons são gerados no navegador, que
@@ -80,6 +81,7 @@ PUT  /me/notification-settings
 { "Volume": 70,
   "Sounds": [ { "Kind": "Mention", "Sound": "Ping" },
               { "Kind": "Assignment", "Sound": "Bell" },
+              { "Kind": "ReporterReplied", "Sound": "Bubble" },
               { "Kind": "OriginPending", "Sound": "Chime" },
               { "Kind": "ReportsPaused", "Sound": "Drop" } ] }</code></pre>
 

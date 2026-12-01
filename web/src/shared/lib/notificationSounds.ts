@@ -22,6 +22,7 @@ export const NOTIFICATION_SOUNDS: { value: NotificationSound; label: string }[] 
 export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
   Mention: 'Alguém menciona você',
   Assignment: 'Você vira responsável por um card',
+  ReporterReplied: 'Quem relatou responde a um pedido de informação',
   // Os dois do projeto chegam so para quem administra: o Perfil os mostra num grupo com
   // esse titulo, e por isso o rotulo nao repete.
   OriginPending: 'Um domínio novo manda relato',

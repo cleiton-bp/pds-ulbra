@@ -713,9 +713,9 @@ export interface OpenReportTrackingRequest {
  * Um passo da jornada, como quem relatou o le.
  *
  * **Tudo aqui foi escrito para quem esta de fora.** Nao ha identificador, nao ha
- * posicao e nao ha nenhuma das marcas de configuracao — terminal, permite retorno,
- * aguarda o relator —, porque nenhuma delas significa alguma coisa para quem so
- * quer saber do proprio problema.
+ * posicao e nao ha nenhuma das marcas de configuracao (terminal, permite retorno,
+ * aguarda o relator), porque nenhuma delas significa alguma coisa para quem so
+ * quer saber do proprio problema. `ReplyReceived` e um fato do relato, e nao uma marca.
  */
 export interface PublicStageViewModel {
   Label: string
@@ -729,6 +729,12 @@ export interface PublicStageViewModel {
    */
   ReachedAt: string | null
   IsCurrent: boolean
+  /**
+   * O passo atual espera uma resposta de quem relatou, e ela ja respondeu depois de chegar
+   * nele: a pagina diz que a resposta chegou, em vez de "esperando voce", ate o time mover
+   * o card.
+   */
+  ReplyReceived: boolean
 }
 
 /**

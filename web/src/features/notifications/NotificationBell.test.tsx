@@ -158,6 +158,25 @@ describe('o sino', () => {
     expect(await screen.findByRole('button', { name: 'Avisos' })).toBeTruthy()
   })
 
+  it('a resposta de quem relatou ao pedido chega como aviso do card, sem nome de ninguem do time', async () => {
+    dublê.contar.mockResolvedValue({ UnreadCount: 1 })
+    dublê.listar.mockResolvedValue({
+      Items: [aviso({ Kind: 'ReporterReplied', ActorName: null, Comment: null })],
+      UnreadCount: 1,
+    })
+    montar()
+
+    abrirMenu(await screen.findByRole('button', { name: 'Avisos: 1 não lido' }))
+    fireEvent.click(
+      await screen.findByRole('menuitem', {
+        name: /Quem relatou respondeu ao pedido em #42 Revisar o checkout/,
+      }),
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('onde').textContent).toBe('/projects/p-1/reports/c-42'),
+    )
+  })
+
   it('"Marcar todos como lidos" zera o número; a pergunta que chega atrasada não volta com ele', async () => {
     let responder: (valor: { UnreadCount: number }) => void = () => {}
     dublê.contar

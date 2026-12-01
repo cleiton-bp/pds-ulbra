@@ -96,12 +96,14 @@ function passo(
   reachedAt: string | null,
   isCurrent = false,
   nextStep: string | null = null,
+  replyReceived = false,
 ): PublicStageViewModel {
   return {
     Label: label,
     Description: `O que acontece em ${label}.`,
     NextStep: nextStep,
     ReachedAt: reachedAt,
+    ReplyReceived: replyReceived,
     IsCurrent: isCurrent,
   }
 }
@@ -340,6 +342,33 @@ describe('a pagina publica de acompanhamento', () => {
     expect(await screen.findByText('A equipe decide o que fazer.')).toBeTruthy()
     // No passo que já passou, o "depois" já aconteceu: repeti-lo é ruído.
     expect(screen.queryByText('Alguém vai analisar em breve.')).toBeNull()
+  })
+
+  it('quem já respondeu na etapa que esperava por ela lê que a resposta chegou, e não que é a vez dela', async () => {
+    dublê.abrir.mockResolvedValue({
+      ...relato,
+      Journey: [
+        passo('Em atendimento', '2026-09-12T13:24:00.000Z'),
+        passo(
+          'Esperando você',
+          '2026-09-13T09:00:00.000Z',
+          true,
+          'Assim que você responder, o atendimento continua de onde parou.',
+          true,
+        ),
+      ],
+    })
+    abrirEm('/tracking.html?c=7K2M-9QXP-4TRV#t=tok-secreto')
+
+    render(<TrackingPage />)
+
+    expect(
+      await screen.findByText('Sua resposta chegou à equipe, que continua de onde parou.'),
+    ).toBeTruthy()
+    expect(screen.queryByText('O que acontece em Esperando você.')).toBeNull()
+    expect(
+      screen.queryByText('Assim que você responder, o atendimento continua de onde parou.'),
+    ).toBeNull()
   })
 
   it('o relato encerrado mostra o desfecho e, maior que ele, o motivo', async () => {

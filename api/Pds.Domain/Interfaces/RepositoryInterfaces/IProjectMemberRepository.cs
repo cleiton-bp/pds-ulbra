@@ -35,4 +35,10 @@ public interface IProjectMemberRepository : IBaseRepository<ProjectMember>
     /// pergunta e a entrada do relato, para avisar o time no sino.
     /// </summary>
     Task<IReadOnlyList<User>> ListAdministratorsWithoutSessionAsync(long projectId, long accountId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Destas pessoas, as que ainda enxergam o projeto: a conta dona e quem esta no time.
+    /// Sem sessao, para os avisos que nascem numa rota publica.
+    /// </summary>
+    Task<IReadOnlyList<User>> ListTeamUsersWithoutSessionAsync(long projectId, long accountId, IReadOnlyCollection<long> userIds, CancellationToken cancellationToken = default);
 }

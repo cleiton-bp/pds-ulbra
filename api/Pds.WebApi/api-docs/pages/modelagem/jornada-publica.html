@@ -26,7 +26,7 @@ sendo corrigido. <strong>Essa perda de detalhe é o produto.</strong></p>
   <tr><td><code>position</code></td><td>A ordem. <b>Não é única</b>, como em <code>project_states</code>.</td></tr>
   <tr><td><code>is_terminal</code></td><td>Onde o trabalho do time acaba, o que não quer dizer encerrado.</td></tr>
   <tr><td><code>allows_return</code></td><td>A jornada pode voltar para cá; por padrão ela não anda para trás.</td></tr>
-  <tr><td><code>awaits_reporter</code></td><td>A etapa espera quem relatou, e não o time. <b>Ainda não é lida por ninguém.</b></td></tr>
+  <tr><td><code>awaits_reporter</code></td><td>A etapa espera quem relatou, e não o time. Lida na página dela: depois que ela responde, o passo atual diz que a resposta chegou (<code>ReplyReceived</code>), até o time mover o card.</td></tr>
   <tr><td><code>outcome</code></td><td><code>done</code> | <code>wont_do</code> | <code>no_answer</code> | <code>duplicate</code>. Nulo fora da terminal, obrigatório nela.</td></tr>
 </table>
 </div>

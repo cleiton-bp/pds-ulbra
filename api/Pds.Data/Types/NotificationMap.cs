@@ -13,21 +13,21 @@ public class NotificationMap : BaseEntityConfiguration<Notification>
         builder.ToTable("notifications", table =>
         {
             table.HasComment(
-                "Os avisos do sino do painel: a mencao num comentario interno, a escolha como responsavel, o endereco novo que mandou relato e os envios pausados por excesso. Cada pessoa le so os proprios, e so dos projetos em que ainda esta. Interno: nenhuma rota publica le esta tabela.");
+                "Os avisos do sino do painel: a mencao num comentario interno, a escolha como responsavel, a resposta de quem relatou ao pedido de informacao, o endereco novo que mandou relato e os envios pausados por excesso. Cada pessoa le so os proprios, e so dos projetos em que ainda esta. Interno: nenhuma rota publica le esta tabela.");
 
             table.HasCheckConstraint(
                 "ck_notifications_kind",
-                "kind IN ('mention', 'assignment', 'origin_pending', 'reports_paused')");
+                "kind IN ('mention', 'assignment', 'origin_pending', 'reports_paused', 'reporter_replied')");
 
             table.HasCheckConstraint(
                 "ck_notifications_comment",
                 "(kind = 'mention') = (report_internal_comment_id IS NOT NULL)");
 
-            // Os dois do card tem card; os dois do projeto nao tem — o relato retido nao
+            // Os tres do card tem card; os dois do projeto nao tem: o relato retido nao
             // aparece para o time, e a pausa nao e de relato nenhum.
             table.HasCheckConstraint(
                 "ck_notifications_report",
-                "(kind IN ('mention', 'assignment')) = (report_id IS NOT NULL)");
+                "(kind IN ('mention', 'assignment', 'reporter_replied')) = (report_id IS NOT NULL)");
 
             // A pausa diz a camada e ate quando. O endereco novo diz qual no subject —
             // nulo para o relato que nao disse de onde veio.
@@ -52,14 +52,14 @@ public class NotificationMap : BaseEntityConfiguration<Notification>
 
         builder.Property(aviso => aviso.ActorUserId)
             .HasColumnName("actor_user_id")
-            .HasComment("Quem fez: quem mencionou, ou quem escolheu o responsavel.");
+            .HasComment("Quem fez: quem mencionou, ou quem escolheu o responsavel. Nulo nos avisos do projeto e na resposta de quem relatou, que nao tem usuario.");
 
         builder.Property(aviso => aviso.Kind)
             .HasColumnName("kind")
             .HasConversion(new SnakeCaseEnumConverter<NotificationKindEnum>())
             .HasMaxLength(20)
             .IsRequired()
-            .HasComment("mention | assignment | origin_pending | reports_paused. Todos so no painel: no sino, com o som que a pessoa escolheu para o tipo. Os dois ultimos vao para quem administra o projeto.");
+            .HasComment("mention | assignment | origin_pending | reports_paused | reporter_replied. Todos so no painel: no sino, com o som que a pessoa escolheu para o tipo. origin_pending e reports_paused vao para quem administra o projeto; reporter_replied, para quem pediu a informacao e para quem esta com o card.");
 
         builder.Property(aviso => aviso.ReportInternalCommentId)
             .HasColumnName("report_internal_comment_id")

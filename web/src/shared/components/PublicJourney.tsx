@@ -7,7 +7,11 @@ import { formatDateTime } from '@/shared/lib/datetime'
  * usa o rotulo (a API nao repete rotulo na mesma jornada); a previa do painel, o
  * identificador da etapa.
  */
-export type JourneyStage = Omit<PublicStageViewModel, 'IsCurrent'> & { id: string }
+export type JourneyStage = Omit<PublicStageViewModel, 'IsCurrent' | 'ReplyReceived'> & {
+  id: string
+  /** So na pagina publica: a previa do painel nao tem resposta de ninguem. */
+  ReplyReceived?: boolean
+}
 
 /**
  * Por onde o relato passou, onde ele esta, e o que vem depois.
@@ -128,14 +132,19 @@ export function PublicJourney({
                   )}
                 </div>
 
+                {/* A vez de quem relatou ja passou: a frase do passo ("precisa de uma
+                    resposta sua") e o depois ("assim que voce responder") falariam do que ela
+                    ja fez. Fica assim ate o time mover o card. */}
                 <p className="mt-0.5 text-detail text-fg-muted leading-relaxed">
-                  {passo.Description}
+                  {atual && passo.ReplyReceived
+                    ? 'Sua resposta chegou à equipe, que continua de onde parou.'
+                    : passo.Description}
                 </p>
 
-                {/* "O que vem depois" so no passo atual: nos outros ele e ruido — no que ja
+                {/* "O que vem depois" so no passo atual: nos outros ele e ruido (no que ja
                     passou, o depois ja aconteceu; no que nao chegou, a frase do proprio
-                    passo ja diz o que vai acontecer. */}
-                {atual && passo.NextStep !== null && (
+                    passo ja diz o que vai acontecer). */}
+                {atual && !passo.ReplyReceived && passo.NextStep !== null && (
                   <p className="mt-1.5 text-caption text-fg-muted leading-relaxed">
                     {passo.NextStep}
                   </p>

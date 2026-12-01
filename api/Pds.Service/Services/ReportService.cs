@@ -957,7 +957,7 @@ public partial class ReportService : IReportService
             texto,
             AnswersOf(report),
             report.CreatedAt,
-            await BuildJourneyAsync(report, cancellationToken),
+            await BuildJourneyAsync(report, RespondeuEm(falas, pedido), cancellationToken),
             publico,
             falas
                 .Select(fala => new PublicMessageViewModel(
@@ -1164,6 +1164,26 @@ public partial class ReportService : IReportService
             Payload = JsonSerializer.Serialize(new { body_length = texto.Length }),
         }, cancellationToken);
 
+        // **Quem pediu e quem esta com o card ficam sabendo**, no sino. O card nao anda
+        // sozinho (a coluna e decisao do time), e sem o aviso a resposta esperava alguem
+        // abrir o card por acaso. Quem saiu do time nao recebe.
+        var avisados = await _unitOfWork.ProjectMembers.ListTeamUsersWithoutSessionAsync(
+            report.ProjectId,
+            report.AccountId,
+            new[] { pedido.AskedByUserId, report.AssigneeUserId ?? pedido.AskedByUserId }.Distinct().ToList(),
+            cancellationToken);
+
+        foreach (var pessoa in avisados)
+        {
+            await _unitOfWork.Notifications.AddAsync(new Notification
+            {
+                UserId = pessoa.Id,
+                ProjectId = report.ProjectId,
+                ReportId = report.Id,
+                Kind = NotificationKindEnum.ReporterReplied,
+            }, cancellationToken);
+        }
+
         // Desarquivado pela resposta dela, volta ao quadro pelo topo, como o reaberto.
         var voltaram = await UnarchiveFromOutsideAsync(report, "replied", cancellationToken);
         if (voltaram is not null)
@@ -1173,6 +1193,8 @@ public partial class ReportService : IReportService
         await _notifier.CardChangedAsync(report.PublicId);
         foreach (var subtarefa in voltaram ?? [])
             await _notifier.CardChangedAsync(subtarefa);
+        foreach (var pessoa in avisados)
+            await _notifier.NotificationArrivedAsync(report.Project.PublicId, pessoa.PublicId, NotificationKindEnum.ReporterReplied);
 
         // **A mensagem agendada nao e cancelada**, e nao precisa: ao chegar, ela nao
         // vai encontrar pedido aberto e se descarta. A mesma propriedade da espera.
@@ -2539,7 +2561,7 @@ public partial class ReportService : IReportService
     /// Quem chegou ate aqui ja provou que pode ver este relato, pelo token do
     /// link.</para>
     /// </summary>
-    private async Task<IReadOnlyList<PublicStageViewModel>> BuildJourneyAsync(Report report, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<PublicStageViewModel>> BuildJourneyAsync(Report report, DateTime? respondeuEm, CancellationToken cancellationToken)
     {
         var etapas = await _unitOfWork.ProjectPublicStages
             .ListByProjectWithoutSessionAsync(report.ProjectId, cancellationToken);
@@ -2558,12 +2580,19 @@ public partial class ReportService : IReportService
         // conta desde quando o assunto esta naquele ponto.
         var chegadaPorEtapa = new Dictionary<Guid, DateTime>();
 
+        // E a ultima chegada, que diz se a resposta veio depois de o relato entrar na
+        // etapa de agora (e nao numa passagem anterior por ela).
+        var ultimaChegada = new Dictionary<Guid, DateTime>();
+
         foreach (var evento in eventos)
         {
             var destino = PublicStageTarget(evento);
 
-            if (destino is Guid etapaId && !chegadaPorEtapa.ContainsKey(etapaId))
-                chegadaPorEtapa[etapaId] = evento.OccurredAt;
+            if (destino is Guid etapaId)
+            {
+                chegadaPorEtapa.TryAdd(etapaId, evento.OccurredAt);
+                ultimaChegada[etapaId] = evento.OccurredAt;
+            }
         }
 
         return etapas
@@ -2572,9 +2601,27 @@ public partial class ReportService : IReportService
                 etapa.Description,
                 etapa.NextStep,
                 chegadaPorEtapa.TryGetValue(etapa.PublicId, out var chegada) ? chegada : null,
-                etapa.Id == report.ProjectPublicStageId))
+                etapa.Id == report.ProjectPublicStageId,
+                // **A vez dela ja passou**: a etapa espera quem relatou, e a resposta veio
+                // depois de o relato chegar nela. Sem isto, ela seguia lendo "Assim que
+                // voce responder" sobre o que ja tinha respondido.
+                etapa.Id == report.ProjectPublicStageId
+                    && etapa.AwaitsReporter
+                    && respondeuEm is DateTime resposta
+                    && ultimaChegada.TryGetValue(etapa.PublicId, out var entrou)
+                    && resposta > entrou))
             .ToList();
     }
+
+    /// <summary>
+    /// Quando quem relatou respondeu pela ultima vez, se nao ha pergunta aberta. Com
+    /// pergunta aberta, a vez continua sendo dela. Quem relatou so escreve respondendo a
+    /// um pedido (ver <see cref="ReplyAsync"/>), entao a fala dela e sempre uma resposta.
+    /// </summary>
+    private static DateTime? RespondeuEm(IEnumerable<ReportPublicComment> falas, ReportInfoRequest? pedido)
+        => pedido is not null
+            ? null
+            : falas.Where(fala => fala.UserId is null).Select(fala => (DateTime?)fala.CreatedAt).Max();
 
     /// <summary>
     /// O identificador da etapa de destino dentro do payload de um evento.

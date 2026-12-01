@@ -276,7 +276,7 @@ namespace Pds.Data.Migrations
                     b.Property<long?>("ActorUserId")
                         .HasColumnType("bigint")
                         .HasColumnName("actor_user_id")
-                        .HasComment("Quem fez: quem mencionou, ou quem escolheu o responsavel.");
+                        .HasComment("Quem fez: quem mencionou, ou quem escolheu o responsavel. Nulo nos avisos do projeto e na resposta de quem relatou, que nao tem usuario.");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp without time zone")
@@ -293,7 +293,7 @@ namespace Pds.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("kind")
-                        .HasComment("mention | assignment | origin_pending | reports_paused. Todos so no painel: no sino, com o som que a pessoa escolheu para o tipo. Os dois ultimos vao para quem administra o projeto.");
+                        .HasComment("mention | assignment | origin_pending | reports_paused | reporter_replied. Todos so no painel: no sino, com o som que a pessoa escolheu para o tipo. origin_pending e reports_paused vao para quem administra o projeto; reporter_replied, para quem pediu a informacao e para quem esta com o card.");
 
                     b.Property<string>("LimitScope")
                         .HasMaxLength(20)
@@ -378,15 +378,15 @@ namespace Pds.Data.Migrations
 
                     b.ToTable("notifications", null, t =>
                         {
-                            t.HasComment("Os avisos do sino do painel: a mencao num comentario interno, a escolha como responsavel, o endereco novo que mandou relato e os envios pausados por excesso. Cada pessoa le so os proprios, e so dos projetos em que ainda esta. Interno: nenhuma rota publica le esta tabela.");
+                            t.HasComment("Os avisos do sino do painel: a mencao num comentario interno, a escolha como responsavel, a resposta de quem relatou ao pedido de informacao, o endereco novo que mandou relato e os envios pausados por excesso. Cada pessoa le so os proprios, e so dos projetos em que ainda esta. Interno: nenhuma rota publica le esta tabela.");
 
                             t.HasCheckConstraint("ck_notifications_comment", "(kind = 'mention') = (report_internal_comment_id IS NOT NULL)");
 
-                            t.HasCheckConstraint("ck_notifications_kind", "kind IN ('mention', 'assignment', 'origin_pending', 'reports_paused')");
+                            t.HasCheckConstraint("ck_notifications_kind", "kind IN ('mention', 'assignment', 'origin_pending', 'reports_paused', 'reporter_replied')");
 
                             t.HasCheckConstraint("ck_notifications_paused", "(kind = 'reports_paused') = (limit_scope IS NOT NULL AND paused_until IS NOT NULL)");
 
-                            t.HasCheckConstraint("ck_notifications_report", "(kind IN ('mention', 'assignment')) = (report_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_notifications_report", "(kind IN ('mention', 'assignment', 'reporter_replied')) = (report_id IS NOT NULL)");
                         });
                 });
 
@@ -3695,7 +3695,7 @@ namespace Pds.Data.Migrations
                         {
                             t.HasComment("O som que cada pessoa escolheu para cada tipo de aviso do painel. Sem linha para um tipo, vale o de fabrica. Vale em todos os projetos da pessoa. Interno.");
 
-                            t.HasCheckConstraint("ck_user_notification_sounds_kind", "kind IN ('mention', 'assignment', 'origin_pending', 'reports_paused')");
+                            t.HasCheckConstraint("ck_user_notification_sounds_kind", "kind IN ('mention', 'assignment', 'origin_pending', 'reports_paused', 'reporter_replied')");
 
                             t.HasCheckConstraint("ck_user_notification_sounds_sound", "sound IN ('none', 'bell', 'drop', 'ping', 'chime', 'bubble', 'soft')");
                         });

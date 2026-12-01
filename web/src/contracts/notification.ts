@@ -2,16 +2,23 @@ import type { CardParentViewModel } from '@/contracts/report'
 import type { ReportLimitScope } from '@/contracts/reportLimits'
 
 /**
- * O que aconteceu: mencionada num comentario interno, escolhida como responsavel, um
- * endereco novo mandou relato (`OriginPending`) ou os envios foram pausados por excesso
- * (`ReportsPaused`). Os dois ultimos sao do projeto, e vao para quem administra.
+ * O que aconteceu: mencionada num comentario interno, escolhida como responsavel, quem
+ * relatou respondeu ao pedido de informacao (`ReporterReplied`, para quem pediu e para quem
+ * esta com o card), um endereco novo mandou relato (`OriginPending`) ou os envios foram
+ * pausados por excesso (`ReportsPaused`). Os dois do projeto vao para quem administra.
  */
-export type NotificationKind = 'Mention' | 'Assignment' | 'OriginPending' | 'ReportsPaused'
+export type NotificationKind =
+  | 'Mention'
+  | 'Assignment'
+  | 'ReporterReplied'
+  | 'OriginPending'
+  | 'ReportsPaused'
 
 /** Todos os tipos, na ordem do Perfil. */
 export const NOTIFICATION_KINDS: readonly NotificationKind[] = [
   'Mention',
   'Assignment',
+  'ReporterReplied',
   'OriginPending',
   'ReportsPaused',
 ]

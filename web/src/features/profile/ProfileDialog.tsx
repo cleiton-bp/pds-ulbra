@@ -84,6 +84,16 @@ const QUANDO_TOCA: Record<
       </>
     ),
   },
+  ReporterReplied: {
+    quando:
+      'Toca quando quem relatou responde ao pedido de informação de um card que você pediu ou de que é responsável.',
+    frase: (
+      <>
+        Quem relatou respondeu ao pedido em <span className="tabular-nums">#42</span> O botão de
+        pagar não responde
+      </>
+    ),
+  },
   OriginPending: {
     quando:
       'Toca quando chega o primeiro relato de um domínio que ainda não foi permitido nem bloqueado em Domínios.',

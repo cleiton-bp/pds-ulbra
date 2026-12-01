@@ -18,9 +18,15 @@ import { formatDateTime, formatRelative } from '@/shared/lib/datetime'
 import { openProfile, PROFILE_SOUNDS_SECTION } from '@/shared/lib/profileDialogStore'
 
 /** O que aconteceu, na frase do aviso de card. */
-const ACOES: Record<'Mention' | 'Assignment', string> = {
+const ACOES: Record<'Mention' | 'Assignment' | 'ReporterReplied', string> = {
   Mention: 'mencionou você em',
   Assignment: 'escolheu você como responsável por',
+  ReporterReplied: 'respondeu ao pedido em',
+}
+
+/** Quem fez, no aviso de card: quem relatou nao tem usuario, e o time e alguem do time. */
+function quemFez(aviso: NotificationViewModel): string {
+  return aviso.Kind === 'ReporterReplied' ? 'Quem relatou' : (aviso.ActorName ?? 'Alguém do time')
 }
 
 /**
@@ -511,9 +517,12 @@ function Aviso({ aviso }: { aviso: NotificationViewModel }) {
             lido ? 'text-fg-muted' : 'font-semibold text-fg',
           )}
         >
-          {aviso.Card && (aviso.Kind === 'Mention' || aviso.Kind === 'Assignment') ? (
+          {aviso.Card &&
+          (aviso.Kind === 'Mention' ||
+            aviso.Kind === 'Assignment' ||
+            aviso.Kind === 'ReporterReplied') ? (
             <>
-              {aviso.ActorName ?? 'Alguém do time'} {ACOES[aviso.Kind]}{' '}
+              {quemFez(aviso)} {ACOES[aviso.Kind]}{' '}
               <span className="tabular-nums">#{aviso.Card.Number}</span> {aviso.Card.Headline}
             </>
           ) : (
@@ -549,7 +558,9 @@ function Grupo({
   const frase =
     primeiro.Kind === 'Assignment'
       ? `escolheu você como responsável por ${cards} cards`
-      : `mencionou você ${avisos.length} vezes`
+      : primeiro.Kind === 'ReporterReplied'
+        ? `respondeu a ${avisos.length} pedidos de informação`
+        : `mencionou você ${avisos.length} vezes`
   return (
     <>
       <ItemQueFica onSelect={aoAlternar} expandido={aberto} className="items-start text-body">
@@ -561,7 +572,7 @@ function Grupo({
               lido ? 'text-fg-muted' : 'font-semibold text-fg',
             )}
           >
-            {primeiro.ActorName ?? 'Alguém do time'} {frase}
+            {quemFez(primeiro)} {frase}
           </span>
           <Rodape aviso={primeiro} />
         </span>

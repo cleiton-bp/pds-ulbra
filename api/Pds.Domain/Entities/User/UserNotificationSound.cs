@@ -30,6 +30,7 @@ public static class NotificationSoundDefaults
         NotificationKindEnum.Assignment => NotificationSoundEnum.Bell,
         NotificationKindEnum.OriginPending => NotificationSoundEnum.Chime,
         NotificationKindEnum.ReportsPaused => NotificationSoundEnum.Drop,
+        NotificationKindEnum.ReporterReplied => NotificationSoundEnum.Bubble,
         _ => NotificationSoundEnum.None,
     };
 }
