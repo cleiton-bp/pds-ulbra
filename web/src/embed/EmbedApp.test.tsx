@@ -608,6 +608,11 @@ describe('o formulario', () => {
     expect((screen.getByRole('button', { name: 'Enviar' }) as HTMLButtonElement).disabled).toBe(
       false,
     )
+    // O erro e do envio, e nao do texto: a caixa nao fica vermelha nem e anunciada como
+    // invalida.
+    const caixa = screen.getByRole('textbox', { name: PRIMEIRA })
+    expect(caixa.getAttribute('aria-invalid')).toBeNull()
+    expect(caixa.className).not.toContain('border-error-border')
   })
 })
 

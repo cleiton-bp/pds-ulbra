@@ -1261,11 +1261,13 @@ export function EmbedApp({
             maxLength={tetoDaCaixa}
             aria-labelledby={perguntas.length > 0 ? 'pds-caixa-rotulo' : undefined}
             aria-label={perguntas.length > 0 ? undefined : (tipo.TextBoxPrompt ?? settings.Title)}
-            aria-invalid={error ? true : undefined}
+            // **O erro do envio nao e da caixa.** O aviso (intervalo, rede, formulario que
+            // mudou) aparece embaixo, com role="alert"; a caixa vermelha e marcada como
+            // invalida diria que o texto esta errado, e o leitor de tela anunciaria isso.
+            // O que a caixa pode ter de errado (vazia, longa demais) o envio nem deixa sair.
             className={cn(
-              'min-h-0 flex-1 resize-none rounded-lg border bg-surface-raised px-3 py-2.5',
+              'min-h-0 flex-1 resize-none rounded-lg border border-border bg-surface-raised px-3 py-2.5',
               'text-body text-fg leading-normal placeholder:text-fg-placeholder',
-              error ? 'border-error-border' : 'border-border',
             )}
           />
           {perguntas.length === 0 && caixaDoTipo.length >= tetoDaCaixa * PERTO_DO_TETO && (
