@@ -390,6 +390,49 @@ describe('contraste dos pares de cor', () => {
 })
 
 /**
+ * **O aviso de vidro escuro se le com qualquer coisa atras.** O pior caso e branco puro atras do
+ * aviso (um botao claro, uma imagem): o fundo escurecido pelo `brightness`, o veu escuro por
+ * cima e o reflexo branco mais forte (o da quina) decidem a cor atras do texto. A conta e a do
+ * navegador, canal a canal: o filtro no fundo, depois o veu, depois o reflexo.
+ */
+describe('o aviso de vidro no escuro', () => {
+  it('o texto passa de 4,5:1 mesmo com branco puro atras do aviso', () => {
+    const css = readFileSync(join(SOURCE_ROOT, 'styles/index.css'), 'utf8')
+    const vidro = css.slice(css.indexOf('@utility vidro'), css.indexOf('@keyframes aviso-entra'))
+    const escuro = vidro.slice(vidro.indexOf('@variant dark'))
+    const comDesfoque = escuro.slice(escuro.indexOf('@supports (backdrop-filter'))
+
+    const brilho = Number(/brightness\(([\d.]+)\)/.exec(comDesfoque)?.[1])
+    const veu = /var\(--([\w-]+)\) (\d+)%, transparent/.exec(comDesfoque)
+    const reflexo = Number(/rgb\(255 255 255 \/ ([\d.]+)\) 0%/.exec(comDesfoque)?.[1])
+    expect(brilho, 'o fundo escurecido (brightness) sumiu do vidro escuro').toBeGreaterThan(0)
+    expect(veu, 'o veu escuro sumiu do vidro escuro').not.toBeNull()
+    expect(reflexo, 'o reflexo da quina sumiu do vidro escuro').toBeGreaterThanOrEqual(0)
+
+    const tokens = resolveTokens(true)
+    const corDoVeu = tokens[veu?.[1] ?? ''] ?? ''
+    expect(corDoVeu).toMatch(/^#[0-9a-f]{6}$/i)
+    const opacidade = Number(veu?.[2]) / 100
+
+    // Canal a canal, no espaco de cor da tela: o branco escurecido, o veu e o reflexo.
+    const canais = [0, 2, 4].map((i) => {
+      const doVeu = Number.parseInt(corDoVeu.slice(1 + i, 3 + i), 16) / 255
+      const comVeu = (1 - opacidade) * brilho + opacidade * doVeu
+      return (1 - reflexo) * comVeu + reflexo
+    })
+    const atras = `#${canais
+      .map((c) =>
+        Math.round(c * 255)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')}`
+
+    expect(contrast(tokens.fg ?? '#000', atras)).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+/**
  * O favicon (`public/marca.svg`) e carregado como **documento proprio**, sem acesso
  * ao CSS da aplicacao: os dois valores precisam estar escritos dentro dele. E a unica
  * excecao do projeto — e por isso ela e **conferida**, nao isenta. Antes deste
