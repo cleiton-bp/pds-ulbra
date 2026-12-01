@@ -219,7 +219,7 @@ export function SprintSettingsScreen() {
                   {
                     value: 'sprints',
                     label: 'Em sprints',
-                    note: 'O quadro mostra só a sprint em andamento; o resto fica na aba Backlog, e o card ganha pontos.',
+                    note: 'A Lista e o Quadro mostram só a sprint da vez; o resto fica na aba Backlog, e o card ganha pontos.',
                     // No celular, uma embaixo da outra e alinhadas a esquerda: a explicacao
                     // centralizada em duas ou tres linhas ficava dificil de ler.
                     className:

@@ -190,9 +190,20 @@ export function SprintBar({
       )}
       <div className="flex flex-none items-center gap-3">
         <span className="text-detail text-fg-muted tabular-nums">
-          {sprint.DoneCards} de {sprint.Cards} {sprint.Cards === 1 ? 'card' : 'cards'}
-          {sprint.Points > 0 &&
-            `, ${formatPoints(sprint.DonePoints)} de ${pointsText(sprint.Points)}`}
+          {/* A planejada ainda nao andou: "0 de 3" pareceria atraso, e "0 de 0" nao diz nada. */}
+          {planejada ? (
+            sprint.Cards === 0 ? (
+              'nenhum card ainda'
+            ) : (
+              cardsText(sprint.Cards, sprint.Points)
+            )
+          ) : (
+            <>
+              {sprint.DoneCards} de {sprint.Cards} {sprint.Cards === 1 ? 'card' : 'cards'}
+              {sprint.Points > 0 &&
+                `, ${formatPoints(sprint.DonePoints)} de ${pointsText(sprint.Points)}`}
+            </>
+          )}
         </span>
         {planejada ? (
           aoIniciar && (

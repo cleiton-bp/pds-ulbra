@@ -1080,6 +1080,10 @@ export function ReportsScreen() {
                   }
                   aoLimpar={filtros.clear}
                 />
+              ) : sprintAtual ? (
+                // A Lista segue a sprint da vez: vazia, e a sprint que nao tem card, e nao o
+                // projeto. O convite para instalar falaria de outra coisa.
+                <SprintVazia nome={sprintAtual.Name} aoIrAoBacklog={() => setVista('backlog')} />
               ) : (
                 <EmptyState installs={canConfigure(project)} aoCriar={() => setCriando({})} />
               )}
@@ -1863,6 +1867,19 @@ function ColunaVazia({ nome, aoVerTodos }: { nome: string | null; aoVerTodos: ()
         Os outros continuam onde estão.
       </p>
       <Button onClick={aoVerTodos}>Ver todos</Button>
+    </div>
+  )
+}
+
+/** A sprint da vez sem nenhum card: o caminho e o Backlog, de onde os cards vem. */
+function SprintVazia({ nome, aoIrAoBacklog }: { nome: string; aoIrAoBacklog: () => void }) {
+  return (
+    <div className="rounded-xl border border-border border-dashed bg-surface-raised p-6">
+      <p className="mb-3.5 text-detail text-fg-muted leading-relaxed">
+        <strong className="font-medium text-fg">{nome}</strong> ainda não tem cards, e eles vêm do
+        Backlog.
+      </p>
+      <Button onClick={aoIrAoBacklog}>Ir para o Backlog</Button>
     </div>
   )
 }

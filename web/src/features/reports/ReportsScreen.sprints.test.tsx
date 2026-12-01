@@ -696,6 +696,28 @@ describe('as sprints no quadro e no Backlog', () => {
     )
   })
 
+  it('a lista da planejada sem cards diz que a sprint nao tem cards e leva ao Backlog, sem o convite para instalar nem "0 de 0"', async () => {
+    const planejada = {
+      ...SPRINT_2,
+      State: 'Planned' as const,
+      StartedAt: null,
+      Cards: 0,
+      DoneCards: 0,
+    }
+    sprintsDoProjeto([planejada], [SPRINT_1])
+    cardsNaTela({ lista: [] })
+    montar('lista')
+
+    const linha = await screen.findByRole('region', { name: 'Sprint planejada: Sprint 2' })
+    expect(within(linha).getByText('nenhum card ainda')).toBeTruthy()
+    expect(within(linha).queryByText(/0 de 0/)).toBeNull()
+    expect(await screen.findByText(/ainda não tem cards, e eles vêm do/)).toBeTruthy()
+    expect(screen.queryByText('Nada aqui ainda')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ir para o Backlog' }))
+    expect(await screen.findByRole('searchbox', { name: /backlog/i })).toBeTruthy()
+  })
+
   it('"Iniciar sprint" na linha da planejada abre o dialogo com a duracao do projeto; iniciada, o quadro mostra a em andamento', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 9, 8, 10, 0))
