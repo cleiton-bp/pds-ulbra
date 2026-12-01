@@ -119,6 +119,15 @@ export function AttachmentPicker({
     })
   }
 
+  /**
+   * O botao redondo por cima da imagem: o lapis de editar e o X de remover. **Os dois iguais**,
+   * com 28 px (36 no toque), um fundo de vidro que aparece sobre qualquer imagem, a borda fina e
+   * uma sombra leve, e o desenho do icone no centro. O X era a letra "×", que nunca fica no meio
+   * do circulo, e os dois tinham tamanhos diferentes.
+   */
+  const SOBRE_A_IMAGEM =
+    'flex size-7 items-center justify-center rounded-full bg-surface/85 text-fg shadow-md ring-1 ring-border backdrop-blur-sm transition-[color,background-color] duration-150 pointer-coarse:size-9'
+
   /** O arquivo escolhido entra, e o seletor zera — para o mesmo poder voltar depois de removido. */
   const escolheu = (event: ChangeEvent<HTMLInputElement>) => {
     const escolhidos = Array.from(event.target.files ?? [])
@@ -151,20 +160,25 @@ export function AttachmentPicker({
                       aria-label={`Editar ${anexo.file.name}`}
                       // O contorno do foco por dentro: por fora, a caixa que corta os
                       // cantos da imagem o cortaria inteiro.
-                      className="block w-full focus-visible:outline-offset-[-2px]"
+                      className="group block w-full focus-visible:outline-offset-[-2px]"
                     >
                       <Previa anexo={anexo} />
+                      {/* O lapis so mostra que a imagem se edita: o clique e na imagem inteira. */}
                       <span
                         aria-hidden="true"
-                        className="absolute top-1 left-1 flex h-5 w-5 items-center justify-center rounded-full bg-surface/90 text-fg"
+                        className={cn(
+                          'absolute top-1.5 left-1.5',
+                          SOBRE_A_IMAGEM,
+                          'group-hover:bg-surface',
+                        )}
                       >
                         <svg
                           aria-hidden="true"
                           viewBox="0 0 20 20"
-                          className="h-3 w-3"
+                          className="size-3.5 pointer-coarse:size-4"
                           fill="none"
                           stroke="currentColor"
-                          strokeWidth="2"
+                          strokeWidth="1.8"
                           strokeLinecap="round"
                           strokeLinejoin="round"
                         >
@@ -183,11 +197,25 @@ export function AttachmentPicker({
                     onClick={() => removerLevandoFoco(anexo.id)}
                     data-remover={anexo.id}
                     aria-label={`Remover ${anexo.file.name}`}
-                    // No toque, a area passa do circulo: 24 e pouco para o dedo, e um circulo
-                    // maior cobriria a imagem pequena.
-                    className="absolute top-1 right-1 flex h-6 w-6 items-center justify-center rounded-full bg-surface/90 text-detail text-fg pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5 pointer-coarse:before:content-['']"
+                    // No toque, a area passa um pouco do circulo, sem um circulo maior cobrir a
+                    // imagem pequena.
+                    className={cn(
+                      'absolute top-1.5 right-1.5',
+                      SOBRE_A_IMAGEM,
+                      "hover:bg-surface hover:text-error-fg pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5 pointer-coarse:before:content-['']",
+                    )}
                   >
-                    ×
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 16 16"
+                      className="size-3 pointer-coarse:size-3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    >
+                      <path d="M4 4l8 8M12 4l-8 8" />
+                    </svg>
                   </button>
                 )}
               </div>
@@ -225,9 +253,20 @@ export function AttachmentPicker({
                   onClick={() => removerLevandoFoco(anexo.id)}
                   data-remover={anexo.id}
                   aria-label={`Remover ${anexo.file.name}`}
-                  className="flex h-6 w-6 flex-none items-center justify-center rounded-full text-detail text-fg enabled:hover:bg-surface-sunken pointer-coarse:size-10"
+                  // O mesmo X da imagem, sem o vidro: aqui ele fica na linha, e nao por cima.
+                  className="flex size-7 flex-none items-center justify-center rounded-full text-fg-muted transition-[color,background-color] duration-150 hover:bg-surface-sunken hover:text-error-fg pointer-coarse:size-10"
                 >
-                  ×
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    className="size-3 pointer-coarse:size-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  >
+                    <path d="M4 4l8 8M12 4l-8 8" />
+                  </svg>
                 </button>
               )}
             </li>
