@@ -47,7 +47,19 @@ public class SprintService : ISprintService
 
         var numeros = await _unitOfWork.Reports.CountSprintsAsync(sprints.Select(sprint => sprint.Id).ToList(), cancellationToken);
 
-        return sprints.Select(sprint => Map(sprint, numeros.GetValueOrDefault(sprint.Id, SprintStats.Empty))).ToList();
+        // **A concluida mostra os numeros de quando fechou**, e nao os de agora. O "terminou"
+        // de hoje segue o quadro de hoje: uma coluna nova, reordenada ou desativada mudaria o
+        // que a sprint entregou, e a concluida e a historia do que aconteceu. Sem a foto
+        // (evento antigo ou quebrado), valem os numeros de agora.
+        var fotos = withClosed
+            ? await _unitOfWork.Events.ListClosedSprintStatsAsync(project.Id, cancellationToken)
+            : new Dictionary<Guid, SprintStats>();
+
+        return sprints.Select(sprint => Map(sprint,
+                sprint.State == SprintStateEnum.Closed && fotos.TryGetValue(sprint.PublicId, out var foto)
+                    ? foto
+                    : numeros.GetValueOrDefault(sprint.Id, SprintStats.Empty)))
+            .ToList();
     }
 
     public async Task<SprintViewModel> CreateAsync(Guid projectPublicId, SaveSprintDto dto, CancellationToken cancellationToken = default)

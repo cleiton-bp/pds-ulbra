@@ -16,7 +16,7 @@
 <table>
   <tr><th>Método</th><th>Rota</th><th>O que faz</th></tr>
   <tr><td><span class="verb get">GET</span></td><td><code>/projects/{publicId}/states</code></td><td>As colunas do projeto, na ordem, com as desativadas. Cada uma diz se nunca recebeu card (<code>NeverUsed</code>), se pode ser excluída (<code>CanDelete</code>) e por que não (<code>DeleteBlockedBy</code>).</td></tr>
-  <tr><td><span class="verb post">POST</span></td><td><code>/projects/{publicId}/states</code></td><td><strong>Administrador.</strong> Cria uma coluna no fim. Nome único no projeto, sem diferenciar maiúscula.</td></tr>
+  <tr><td><span class="verb post">POST</span></td><td><code>/projects/{publicId}/states</code></td><td><strong>Administrador.</strong> Cria uma coluna antes da última ativa, que continua encerrando; com uma ativa só, no fim. Nome único no projeto, sem diferenciar maiúscula.</td></tr>
   <tr><td><span class="verb put">PUT</span></td><td><code>/projects/{publicId}/states/order</code></td><td><strong>Administrador.</strong> Reordena a fila <strong>inteira</strong> numa chamada.</td></tr>
   <tr><td><span class="verb put">PUT</span></td><td><code>/projects/{publicId}/states/{statePublicId}</code></td><td><strong>Administrador.</strong> Renomeia. O histórico guarda o nome da época.</td></tr>
   <tr><td><span class="verb post">POST</span></td><td><code>/projects/{publicId}/states/{statePublicId}/deactivate</code></td><td><strong>Administrador.</strong> Desativa. Se for a entrada de algum tipo de relato, 409.</td></tr>

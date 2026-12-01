@@ -1,4 +1,5 @@
 using Pds.Domain.Entities;
+using Pds.Domain.Filters;
 
 namespace Pds.Domain.Interfaces.RepositoryInterfaces;
 
@@ -88,6 +89,13 @@ public interface IEventRepository
     /// A coluna que nunca aparece aqui nunca recebeu card.
     /// </summary>
     Task<IReadOnlyList<Guid>> ListStatesEverEnteredAsync(long projectId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Os numeros de cada sprint concluida do projeto, **como estavam ao concluir**: a foto
+    /// gravada no evento de fechamento, pelo identificador publico da sprint. A sprint cujo
+    /// evento nao traz a foto inteira fica de fora.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, SprintStats>> ListClosedSprintStatsAsync(long projectId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

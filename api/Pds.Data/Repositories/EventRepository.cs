@@ -1,7 +1,9 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Pds.Data.Context;
 using Pds.Domain.Entities;
 using Pds.Domain.Enums;
+using Pds.Domain.Filters;
 using Pds.Domain.Interfaces.RepositoryInterfaces;
 
 namespace Pds.Data.Repositories;
@@ -193,5 +195,56 @@ public class EventRepository : IEventRepository
         return ids.Select(id => Guid.TryParse(id, out var guid) ? guid : Guid.Empty)
             .Where(guid => guid != Guid.Empty)
             .ToList();
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, SprintStats>> ListClosedSprintStatsAsync(long projectId, CancellationToken cancellationToken = default)
+    {
+        // O payload inteiro, lido aqui: sao poucos eventos (um por sprint concluida), e a
+        // leitura tolerante abaixo aguenta payload antigo ou de outro formato.
+        var payloads = await _context.Database
+            .SqlQuery<string>($"""
+                -- a foto de cada sprint concluida, a mais nova por ultimo
+                SELECT e.payload::text AS "Value"
+                FROM events e
+                WHERE e.project_id = {projectId}
+                  AND e.type = 'sprint_closed'
+                ORDER BY e.occurred_at, e.id
+                """)
+            .ToListAsync(cancellationToken);
+
+        var fotos = new Dictionary<Guid, SprintStats>();
+        foreach (var payload in payloads)
+        {
+            if (FotoDaSprint(payload) is { } foto)
+                fotos[foto.Sprint] = foto.Numeros;
+        }
+
+        return fotos;
+    }
+
+    /// <summary>
+    /// A sprint e os numeros de um evento de fechamento. Nulo quando falta alguma parte:
+    /// quem chama usa os numeros de agora, e uma foto pela metade nao vale como historia.
+    /// </summary>
+    private static (Guid Sprint, SprintStats Numeros)? FotoDaSprint(string payload)
+    {
+        try
+        {
+            using var documento = JsonDocument.Parse(payload);
+            var raiz = documento.RootElement;
+
+            return raiz.TryGetProperty("sprint_id", out var id) && id.TryGetGuid(out var sprint)
+                   && raiz.TryGetProperty("cards", out var cards) && cards.TryGetInt32(out var total)
+                   && raiz.TryGetProperty("done_cards", out var done) && done.TryGetInt32(out var entregues)
+                   && raiz.TryGetProperty("points", out var points) && points.TryGetDecimal(out var pontos)
+                   && raiz.TryGetProperty("done_points", out var donePoints) && donePoints.TryGetDecimal(out var pontosEntregues)
+                ? (sprint, new SprintStats(total, entregues, pontos, pontosEntregues))
+                : null;
+        }
+        catch (Exception falha) when (falha is JsonException or InvalidOperationException)
+        {
+            // Payload quebrado, ou um campo com outro tipo: sem foto, e a tela nao cai.
+            return null;
+        }
     }
 }

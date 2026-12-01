@@ -796,7 +796,7 @@ describe('ProjectStatesScreen', () => {
     expect(within(item('Fazendo')).queryByText('Desativada')).toBeNull()
   })
 
-  it('a coluna nova nasce ligada à etapa da última coluna ativa de antes, e o aviso diz qual', async () => {
+  it('a coluna nova entra antes da que encerra, ligada à etapa da ativa anterior, e o aviso diz onde e qual', async () => {
     dublê.listar.mockResolvedValue([
       estado('s-1', 'A fazer', 0),
       estado('s-2', 'Feito', 1),
@@ -810,13 +810,14 @@ describe('ProjectStatesScreen', () => {
         ['s-3', 'e-2'],
       ]),
     )
-    dublê.criar.mockResolvedValue(estado('s-4', 'Revisão', 3))
+    // A API poe a nova antes de "Feito", a ultima ativa: a que encerra continua a mesma.
+    dublê.criar.mockResolvedValue(estado('s-4', 'Revisão', 1))
     dublê.salvarMapa.mockResolvedValue(
       mapa(2, [
         ['s-1', 'e-1'],
         ['s-2', 'e-3'],
         ['s-3', 'e-2'],
-        ['s-4', 'e-3'],
+        ['s-4', 'e-1'],
       ]),
     )
 
@@ -833,14 +834,18 @@ describe('ProjectStatesScreen', () => {
         { StatePublicId: 's-1', StagePublicId: 'e-1' },
         { StatePublicId: 's-2', StagePublicId: 'e-3' },
         { StatePublicId: 's-3', StagePublicId: 'e-2' },
-        { StatePublicId: 's-4', StagePublicId: 'e-3' },
+        { StatePublicId: 's-4', StagePublicId: 'e-1' },
       ],
     })
     await waitFor(() =>
       expect(useToastStore.getState().toasts.map((item) => item.message)).toContain(
-        'Coluna criada. Nela, quem relatou vê “Concluído”.',
+        'Coluna criada antes de “Feito”, e nela quem relatou vê “Recebido”.',
       ),
     )
+    // Na tela, no mesmo lugar em que a API a pos: antes de "Feito".
+    expect(
+      item('Revisão').compareDocumentPosition(item('Feito')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 
   it('as regras do quadro gravam no Salvar do grupo, e voltam com o resto do ciclo intacto', async () => {

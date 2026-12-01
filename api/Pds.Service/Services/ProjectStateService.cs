@@ -55,16 +55,43 @@ public class ProjectStateService : IProjectStateService
         if (await _unitOfWork.ProjectStates.NameExistsAsync(project.Id, name, cancellationToken: cancellationToken))
             throw new ConflictException("Este projeto ja tem um estado com este nome.");
 
-        var last = await _unitOfWork.ProjectStates.LastPositionAsync(project.Id, cancellationToken);
+        // Na ordem da tela: posicao, e o identificador no empate.
+        var fila = (await _unitOfWork.ProjectStates.ListByProjectAsync(project.Id, cancellationToken)).ToList();
+        var ativas = fila.Where(state => state.IsActive).ToList();
+
+        // **Entra antes da ultima ativa, quando ha duas ou mais.** A ultima ativa e a que
+        // encerra e a que termina o card do time; a coluna nova no fim tomaria o lugar
+        // dela sem ninguem pedir, o que estava terminado deixaria de estar e a sprint
+        // concluida perderia entregas. Com uma coluna so, nada termina por ela, e a nova
+        // entra no fim, como sempre. No comeco nunca: mudaria a fila de quem nao pediu nada.
+        var antesDe = ativas.Count >= 2 ? ativas[^1] : null;
 
         var state = new ProjectState
         {
             ProjectId = project.Id,
             Name = name,
-            // Entra no fim: quem cria um estado depois raramente quer ele no comeco,
-            // e mandar para o topo mudaria a fila de quem nao pediu nada.
-            Position = last + 1 ?? 0,
+            Position = fila.Count == 0 ? 0 : fila.Max(item => item.Position) + 1,
         };
+
+        if (antesDe is not null)
+        {
+            // A fila renumerada de ponta a ponta, como na reordenacao: so muda quem andou.
+            fila.Insert(fila.IndexOf(antesDe), state);
+            for (var position = 0; position < fila.Count; position++)
+            {
+                if (fila[position] == state)
+                {
+                    state.Position = position;
+                    continue;
+                }
+
+                if (fila[position].Position == position)
+                    continue;
+
+                fila[position].Position = position;
+                _unitOfWork.ProjectStates.Update(fila[position]);
+            }
+        }
 
         await _unitOfWork.ProjectStates.AddAsync(state, cancellationToken);
         await _unitOfWork.CommitAsync(cancellationToken);

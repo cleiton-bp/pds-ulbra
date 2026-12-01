@@ -393,27 +393,44 @@ export function ProjectStatesScreen() {
     setCreating(true)
     setCreateError(null)
 
-    // A coluna nova entra no fim, e o que quem relatou ve nela comeca igual ao da
-    // ultima coluna ativa de antes: e a vizinha, e o mais perto do certo. O resumo
-    // mostra a escolha, e trocar e abrindo a coluna.
-    const etapaVizinha = ultimaAtiva ? etapaDe(ultimaAtiva.PublicId) : null
+    // Com duas ou mais ativas, a coluna nova entra antes da ultima, como na API: a que
+    // encerra continua a mesma, e o que estava terminado continua terminado. Com uma so,
+    // entra no fim. O que quem relatou ve nela comeca igual ao da ativa logo antes dela:
+    // e a vizinha, e o mais perto do certo. O resumo mostra a escolha, e trocar e abrindo
+    // a coluna.
+    const ativas = (states ?? []).filter((state) => state.IsActive)
+    const antesDe = ativas.length >= 2 ? ultimaAtiva : null
+    const vizinha = antesDe ? (ativas[ativas.length - 2] ?? null) : ultimaAtiva
+    const etapaVizinha = vizinha ? etapaDe(vizinha.PublicId) : null
 
     try {
       const created = await projectStateService.addProjectState(project.PublicId, { Name: value })
-      // Entra no fim porque foi onde a API o colocou. Inserir em outro lugar aqui
-      // faria a tela discordar da posicao que acabou de ser gravada.
-      setStates((list) => [...(list ?? []), created])
+      // No lugar em que a API o colocou. Outro lugar aqui faria a tela discordar da
+      // posicao que acabou de ser gravada.
+      setStates((list) => {
+        const lista = list ?? []
+        const indice = antesDe
+          ? lista.findIndex((state) => state.PublicId === antesDe.PublicId)
+          : -1
+        return indice < 0
+          ? [...lista, created]
+          : [...lista.slice(0, indice), created, ...lista.slice(indice)]
+      })
       setName('')
 
+      let aviso = antesDe ? `Coluna criada antes de “${antesDe.Name}”.` : ''
       if (etapaVizinha && mapa) {
         try {
           setMapa(await gravarMapa(created.PublicId, etapaVizinha))
           const rotulo = etapas?.find((etapa) => etapa.PublicId === etapaVizinha)?.Label
-          if (rotulo) toast.done(`Coluna criada. Nela, quem relatou vê “${rotulo}”.`)
+          if (rotulo)
+            aviso = `${antesDe ? `Coluna criada antes de “${antesDe.Name}”` : 'Coluna criada'}, e nela quem relatou vê “${rotulo}”.`
         } catch (failure) {
+          aviso = ''
           toast.error(describeError(failure))
         }
       }
+      if (aviso) toast.done(aviso)
     } catch (failure) {
       // Nome em branco, comprido demais ou repetido pertence ao campo: ha o que
       // corrigir, e a correcao e ali.
@@ -723,7 +740,7 @@ export function ProjectStatesScreen() {
           troque a entrada lá antes.
         </p>
         <p>
-          De fábrica, a última coluna ativa encerra o relato; em{' '}
+          De fábrica, a última coluna ativa encerra o relato, e a coluna nova entra antes dela; em{' '}
           <Link to="../cycle#encerramento" className="text-fg underline underline-offset-4">
             Encerramento
           </Link>
