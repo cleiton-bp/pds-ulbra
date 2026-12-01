@@ -589,6 +589,10 @@ describe('a resposta de quem relatou', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Sim, resolveu' }))
     expect(screen.getByRole('button', { name: 'Enviar' }).hasAttribute('disabled')).toBe(true)
+    // O asterisco vermelho na pergunta, e a palavra para o leitor de tela.
+    const pergunta = screen.getByText(/Como foi o atendimento do seu relato\?/)
+    expect(pergunta.textContent).toContain('*')
+    expect(pergunta.textContent).toContain('(obrigatória)')
 
     // A saída existe mesmo sendo obrigatória: sem ela, obrigar vira clique sem
     // pensar e a média passa a medir o clique.
@@ -604,6 +608,10 @@ describe('a resposta de quem relatou', () => {
 
     const reabrir = screen.getByRole('button', { name: 'Reabrir o relato' })
     expect(reabrir.hasAttribute('disabled')).toBe(true)
+    // Pedido pelo projeto: o motivo leva o asterisco e e um campo obrigatorio.
+    const motivo = screen.getByRole('textbox', { name: /O que ainda está acontecendo/ })
+    expect(motivo.hasAttribute('required')).toBe(true)
+    expect(document.querySelector('label[for="motivo-da-reabertura"]')?.textContent).toContain('*')
 
     fireEvent.change(screen.getByRole('textbox', { name: /O que ainda está acontecendo/ }), {
       target: { value: '  ' },

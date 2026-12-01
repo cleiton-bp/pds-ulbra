@@ -227,6 +227,10 @@ describe('o formulario', () => {
       fireEvent.change(texto(), { target: { value: 'Algo deu errado.' } })
       expect(enviar().hasAttribute('disabled')).toBe(true)
       expect(screen.queryByText(/\(opcional\)/)).toBeNull()
+      // O asterisco vermelho diz, antes de tentar enviar, que o titulo e preciso.
+      const rotulo = document.querySelector(`label[for="${titulo().id}"]`)
+      expect(rotulo?.querySelector('[aria-hidden="true"]')?.textContent).toBe('*')
+      expect(titulo().hasAttribute('required')).toBe(true)
 
       fireEvent.change(titulo(), { target: { value: 'Erro no login' } })
       expect(enviar().hasAttribute('disabled')).toBe(false)

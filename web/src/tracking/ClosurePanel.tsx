@@ -12,6 +12,7 @@ import { AttachmentEditor } from '@/embed/AttachmentEditor'
 import { AttachmentPicker } from '@/embed/AttachmentPicker'
 import type { AttachmentDraft } from '@/embed/useAttachmentDraft'
 import { Button } from '@/shared/components/Button'
+import { RequiredMark } from '@/shared/components/RequiredMark'
 import { formatDateTime } from '@/shared/lib/datetime'
 import { publicOutcomeLabel } from '@/shared/lib/publicOutcomes'
 import type { PersonalEntry } from '@/shared/lib/tracking'
@@ -185,6 +186,7 @@ export function ClosurePanel({
         <div className="mt-5 border-border border-t pt-4">
           <p className="mb-3 text-detail text-fg leading-relaxed">
             Como foi o atendimento do seu relato?
+            {acoes.SatisfactionRequired && <RequiredMark texto="obrigatória" />}
           </p>
 
           <fieldset className="mb-3 border-0 p-0">
@@ -295,6 +297,7 @@ export function ClosurePanel({
         >
           <label htmlFor="motivo-da-reabertura" className="mb-1.5 block text-detail text-fg">
             O que ainda está acontecendo?
+            {acoes.ReopenRequiresComment && <RequiredMark />}
           </label>
           <p className="mb-2 text-caption text-fg-muted leading-relaxed">
             Isso vai para quem cuida do seu relato, e é o que ajuda a chegar mais perto desta vez.
@@ -305,6 +308,7 @@ export function ClosurePanel({
             value={comentario}
             onChange={(evento) => setComentario(evento.target.value)}
             maxLength={MAX_REOPEN_COMMENT_LENGTH}
+            required={acoes.ReopenRequiresComment}
             disabled={enviando}
             rows={3}
             className="mb-3 block w-full resize-y rounded-lg border border-border bg-surface px-2.5 py-2 text-body text-fg leading-relaxed disabled:opacity-60"

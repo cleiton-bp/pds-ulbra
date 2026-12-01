@@ -42,6 +42,7 @@ import { useAttachmentDraft } from '@/embed/useAttachmentDraft'
 import { Button } from '@/shared/components/Button'
 import { LauncherIconSvg } from '@/shared/components/LauncherIcon'
 import { ReportTypeIconSvg } from '@/shared/components/ReportTypeGlyph'
+import { RequiredMark } from '@/shared/components/RequiredMark'
 import {
   LinkedAccountCard,
   PersonalCodeCard,
@@ -1159,6 +1160,7 @@ export function EmbedApp({
           <label htmlFor={`${ids}-titulo`} className="text-detail text-fg-muted">
             {settings.ReportTitleQuestion}
             {settings.ReportTitleMode === 'Optional' && ' (opcional)'}
+            {settings.ReportTitleMode === 'Required' && <RequiredMark />}
           </label>
           <input
             id={`${ids}-titulo`}
