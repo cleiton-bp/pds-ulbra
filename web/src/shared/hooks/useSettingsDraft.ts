@@ -134,6 +134,7 @@ export function widgetSettingsRequest(
     LauncherShape: settings.LauncherShape,
     LauncherTextColor: settings.LauncherTextColor,
     LauncherShadow: settings.LauncherShadow,
+    LauncherMovable: settings.LauncherMovable,
     MobileMode: settings.MobileMode,
     OpenAnimation: settings.OpenAnimation,
     OpenAnimationSpeed: settings.OpenAnimationSpeed,

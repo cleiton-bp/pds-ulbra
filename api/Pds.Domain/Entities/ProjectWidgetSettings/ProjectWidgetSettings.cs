@@ -140,6 +140,16 @@ public class ProjectWidgetSettings : PdsBaseEntity
     /// <summary>Uma sombra embaixo do botao, para ele se destacar de um site claro. Sem, de fabrica.</summary>
     public bool LauncherShadow { get; set; }
 
+    /// <summary>
+    /// Quem visita pode arrastar o botao para a lateral e a altura que preferir.
+    ///
+    /// <para><b>Desligado, de fabrica:</b> o botao fica onde o cliente o pos. Ligado, a
+    /// primeira visita continua no canto escolhido aqui; so depois que a pessoa arrasta, o
+    /// navegador dela guarda o lugar (no proprio aparelho, e nao aqui). As distancias das
+    /// bordas continuam as do cliente, e trocar o canto devolve todo mundo para o novo.</para>
+    /// </summary>
+    public bool LauncherMovable { get; set; }
+
     /// <summary>Como o botao fica numa janela estreita: igual, so o icone, ou escondido.</summary>
     public WidgetMobileModeEnum MobileMode { get; set; } = WidgetMobileModeEnum.Same;
 

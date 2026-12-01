@@ -75,6 +75,7 @@ export type WidgetLauncherViewModel = Pick<
   | 'LauncherShape'
   | 'LauncherTextColor'
   | 'LauncherShadow'
+  | 'LauncherMovable'
   | 'MobileMode'
   | 'OpenAnimation'
   | 'OpenAnimationSpeed'
@@ -137,6 +138,12 @@ export interface WidgetSettingsViewModel {
   LauncherTextColor: string | null
   /** Sombra embaixo do botao parado na pagina. */
   LauncherShadow: boolean
+  /**
+   * Quem visita pode arrastar o botao para a lateral e a altura que preferir. **O lugar
+   * fica no navegador de quem visita**, e so depois que ela arrasta: a primeira visita
+   * continua no canto escolhido aqui. Desligado, de fabrica.
+   */
+  LauncherMovable: boolean
   /** Como o botao fica numa janela estreita. `IconOnly` exige um icone. */
   MobileMode: WidgetMobileMode
   /**
@@ -304,6 +311,7 @@ export interface SaveWidgetSettingsRequest {
   LauncherShape: WidgetLauncherShape
   LauncherTextColor: string | null
   LauncherShadow: boolean
+  LauncherMovable: boolean
   MobileMode: WidgetMobileMode
   OpenAnimation: WidgetOpenAnimation
   OpenAnimationSpeed: WidgetAnimationSpeed

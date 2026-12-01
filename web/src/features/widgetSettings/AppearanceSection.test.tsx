@@ -325,6 +325,37 @@ describe('AppearanceSection', () => {
     })
   })
 
+  describe('arrastar o botao', () => {
+    const caixa = () =>
+      screen.getByRole('checkbox', { name: /Quem usa pode arrastar o botão/ }) as HTMLInputElement
+
+    it('vem desligado de fabrica, e a explicacao diz que a primeira visita fica no canto', () => {
+      montar()
+      expect(DEFAULT_WIDGET_SETTINGS.LauncherMovable).toBe(false)
+      expect(caixa().checked).toBe(false)
+      expect(screen.getByText(/Na primeira visita ele aparece no canto acima/)).toBeTruthy()
+    })
+
+    it('marcar liga o arrasto, e desmarcar desliga', () => {
+      const change = montar()
+      fireEvent.click(caixa())
+      expect(change).toHaveBeenLastCalledWith({ LauncherMovable: true })
+      cleanup()
+
+      const desligar = montar({ LauncherMovable: true })
+      expect(caixa().checked).toBe(true)
+      fireEvent.click(caixa())
+      expect(desligar).toHaveBeenLastCalledWith({ LauncherMovable: false })
+    })
+
+    it('mora no grupo da posicao: o resumo diz, e "Voltar ao padrão" a desliga', () => {
+      expect(BUTTON_GROUPS.position.map(([campo]) => campo)).toContain('LauncherMovable')
+      expect(describePosition({ ...DEFAULT_WIDGET_SETTINGS, LauncherMovable: true })).toBe(
+        'Embaixo, à direita, 20 px da borda, quem usa pode arrastar',
+      )
+    })
+  })
+
   describe('no celular', () => {
     it('escondido muda so o modo, e diz que ninguem relata pelo celular', () => {
       const change = montar()
@@ -410,6 +441,7 @@ describe('AppearanceSection', () => {
         Position: 'BottomRight',
         OffsetX: 20,
         OffsetY: 20,
+        LauncherMovable: false,
       })
     })
 

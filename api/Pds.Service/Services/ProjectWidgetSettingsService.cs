@@ -158,6 +158,7 @@ public partial class ProjectWidgetSettingsService : IProjectWidgetSettingsServic
             settings?.LauncherShape ?? WidgetSettingsDefaults.LauncherShape,
             settings is null ? WidgetSettingsDefaults.LauncherTextColor : settings.LauncherTextColor,
             settings?.LauncherShadow ?? WidgetSettingsDefaults.LauncherShadow,
+            settings?.LauncherMovable ?? WidgetSettingsDefaults.LauncherMovable,
             settings is null ? WidgetSettingsDefaults.FormBackgroundColor : settings.FormBackgroundColor,
             settings?.MobileMode ?? WidgetSettingsDefaults.MobileMode,
             settings?.OpenAnimation ?? WidgetSettingsDefaults.OpenAnimation,
@@ -260,6 +261,7 @@ public partial class ProjectWidgetSettingsService : IProjectWidgetSettingsServic
             settings?.LauncherShape ?? WidgetSettingsDefaults.LauncherShape,
             settings is null ? WidgetSettingsDefaults.LauncherTextColor : settings.LauncherTextColor,
             settings?.LauncherShadow ?? WidgetSettingsDefaults.LauncherShadow,
+            settings?.LauncherMovable ?? WidgetSettingsDefaults.LauncherMovable,
             settings is null ? WidgetSettingsDefaults.FormBackgroundColor : settings.FormBackgroundColor,
             settings?.MobileMode ?? WidgetSettingsDefaults.MobileMode,
             settings?.OpenAnimation ?? WidgetSettingsDefaults.OpenAnimation,
@@ -355,6 +357,9 @@ public partial class ProjectWidgetSettingsService : IProjectWidgetSettingsServic
         // o branco que a conta nao escolheria. Quem avisa e o painel, antes de salvar.
         settings.LauncherTextColor = NormalizeColor(dto.LauncherTextColor, "A cor do texto do botao precisa estar no formato #rrggbb.");
         settings.LauncherShadow = Required(dto.LauncherShadow, "Informe se o botao tem sombra.");
+        // Ausente, fica como esta: o painel aberto antes desta versao manda a aparencia sem
+        // este campo, e recusar o salvar inteiro por ele seria pior do que nao mexer.
+        settings.LauncherMovable = dto.LauncherMovable ?? settings.LauncherMovable;
         settings.MobileMode = Defined(dto.MobileMode, "Informe como o botao fica no celular.", "Escolha como o botao fica no celular: igual, so o icone ou escondido.");
         settings.HiddenPaths = HiddenPages.Normalize(dto.HiddenPaths);
         settings.OpenAnimation = Defined(dto.OpenAnimation, "Informe como o formulario abre.", "Escolha como o formulario abre: suave, deslizando, crescendo ou sem animacao.");

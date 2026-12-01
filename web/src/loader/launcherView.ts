@@ -9,6 +9,14 @@ import {
 } from '@/embed/launcher'
 import { createLauncherIcon } from '@/embed/launcherIcons'
 import { MESSAGE_SOURCE, type ResizeMessage } from '@/embed/protocol'
+import {
+  isHomeSpot,
+  type LauncherSpot,
+  spotBase,
+  spotCorner,
+  spotFromBox,
+  spotMargins,
+} from '@/loader/launcherSpot'
 
 /**
  * O BOTAO NA PAGINA DO CLIENTE, desenhado pelo carregador — e a tela de "abrindo" que
@@ -78,6 +86,15 @@ const STYLE = `
   /* No botao, e nao no anel: o anel e o espaco reservado, mais alto que o botao, e a
      sombra nele desenhava uma segunda pilula atras, com a pagina aparecendo entre as duas. */
   .botao.com-sombra { box-shadow: 0 4px 14px var(--sombra); }
+  /* **Arrastar, quando o projeto deixa.** Segurar o botao nao seleciona texto nem abre o menu
+     do aparelho. Pronto para arrastar (no toque, depois de segurar), o botao cresce um pouco;
+     arrastando, ele sobe com a sombra, e a mao fecha. */
+  .anel { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .botao { transition: transform 160ms ease-out, box-shadow 160ms ease-out; }
+  :host([data-arrasto]) .botao { transform: scale(1.06); }
+  :host([data-arrasto='sim']) .botao { box-shadow: 0 8px 24px var(--sombra); }
+  :host([data-arrasto='sim']) .anel, :host([data-arrasto='sim']) .botao { cursor: grabbing; }
+  @media (prefers-reduced-motion: reduce) { .botao { transition: none; } }
   .botao {
     box-sizing: border-box; width: 100%; height: var(--altura, 40px); margin: 0;
     display: flex; align-items: center; justify-content: center; gap: var(--vao, 8px);
@@ -133,6 +150,37 @@ const PAINEL = { width: 280, height: 64 } as const
 /** Acima de quase tudo, e abaixo do maximo: aviso de cookie tem de continuar por cima. */
 const Z_INDEX = '2147483000'
 
+/** O mouse precisa andar isto com o botao apertado para virar arrasto: menos e um clique. */
+const MOUSE_LIMIAR = 5
+/** No toque, quanto o dedo pode tremer enquanto segura. Mais que isto e a pessoa rolando. */
+const TOQUE_FOLGA = 10
+/** No toque, quanto tempo segurar para o botao ficar pronto para arrastar. */
+const SEGURAR_MS = 450
+/** O deslize do lugar em que a pessoa soltou ate a lateral. */
+const ASSENTAR_MS = 260
+/** Depois de um arrasto, o clique que o navegador dispara no fim nao abre o formulario. */
+const ENGOLIR_MS = 400
+
+/**
+ * O gesto em andamento: esperando o limiar (ou o segurar, no toque), pronto para arrastar,
+ * ou arrastando. `x` e `y` sao onde o ponteiro desceu; `dx` e `dy`, a distancia dele ao canto
+ * de cima a esquerda do botao, para o botao nao pular para baixo do ponteiro.
+ */
+interface Gesto {
+  id: number
+  toque: boolean
+  fase: 'espera' | 'pronto' | 'arrastando'
+  x: number
+  y: number
+  dx: number
+  dy: number
+  segurar: ReturnType<typeof setTimeout> | undefined
+}
+
+function clamp(valor: number, minimo: number, maximo: number): number {
+  return Math.min(Math.max(valor, minimo), maximo)
+}
+
 export type LauncherViewMode = 'button' | 'loading' | 'error' | 'hidden'
 
 export interface LauncherViewOptions {
@@ -162,6 +210,13 @@ export interface LauncherViewOptions {
   onIntent?: () => void
   /** A pessoa fechou a tela de "abrindo" (ou a de erro). */
   onCancel?: () => void
+  /**
+   * A pessoa arrastou o botao e soltou num lugar novo; nulo quando ela o devolveu ao lugar do
+   * cliente. So com o projeto deixando arrastar. **O carregador guarda no navegador dela; a
+   * previa, nao**: no painel o lugar vale ate sair da tela, para a previa nao parecer a
+   * configuracao.
+   */
+  onMove?: (spot: LauncherSpot | null) => void
 }
 
 export interface LauncherView {
@@ -181,6 +236,13 @@ export interface LauncherView {
   hasFocus(): boolean
   /** O nosso elemento na pagina: o lugar do botao, para o clique coberto por um modal. */
   readonly element: HTMLElement
+  /**
+   * O lugar que quem visita escolheu, ja conferido (ver `readSavedSpot`). Nulo: o canto do
+   * cliente. So vale com o projeto deixando arrastar.
+   */
+  setSpot(spot: LauncherSpot | null): void
+  /** O lugar que vale agora: nulo sem arrasto, ou com o projeto sem deixar arrastar. */
+  readonly spot: LauncherSpot | null
   /** Tira o elemento da pagina. */
   destroy(): void
 }
@@ -254,12 +316,15 @@ export function createLauncherView(options: LauncherViewOptions): LauncherView {
 
   sombra.append(anel, painel)
 
-  botao.addEventListener('click', () => options.onOpen())
+  // O fim de um arrasto nao e um clique: o formulario so abre no clique de verdade.
+  botao.addEventListener('click', () => {
+    if (!cliqueEngolido()) options.onOpen()
+  })
   // O espaco em volta do botao tambem abre: o elemento tem a altura do botao mais o anel, e
   // o toque que cai na borda (ou alem dela, no toque) nao pode ser um toque perdido. So
   // quando o alvo e o proprio anel, senao o clique no botao abriria duas vezes.
   anel.addEventListener('click', (evento) => {
-    if (evento.target === anel) options.onOpen()
+    if (evento.target === anel && !cliqueEngolido()) options.onOpen()
   })
   // A intencao adianta o quadro: quando o clique chega, ele ja esta a caminho.
   const intencao = () => options.onIntent?.()
@@ -281,6 +346,213 @@ export function createLauncherView(options: LauncherViewOptions): LauncherView {
    */
   let composicao = ''
   let pararTema: () => void = () => {}
+
+  // ─── Arrastar ──────────────────────────────────────────────────────────────
+  /** O lugar escolhido por quem visita (ver `launcherSpot`). Nulo: o canto do cliente. */
+  let lugar: LauncherSpot | null = null
+  /** O canto e as distancias do cliente quando o lugar foi escolhido: trocando, o lugar cai. */
+  let baseDoLugar = ''
+  /** O tamanho do botao no ultimo desenho, para as contas do lugar. */
+  let tamanho = { width: 0, height: 0 }
+  let gesto: Gesto | null = null
+  /** Ate quando o clique e engolido (ver `ENGOLIR_MS`). */
+  let engolirAte = 0
+
+  function relogio(): number {
+    return doc.defaultView?.performance.now() ?? Date.now()
+  }
+
+  function cliqueEngolido(): boolean {
+    return relogio() < engolirAte
+  }
+
+  /** O lugar escolhido, se ainda vale: o projeto deixa arrastar e o canto do cliente e o mesmo. */
+  function lugarValido(): LauncherSpot | null {
+    const a = aparencia
+    return lugar && a?.LauncherMovable && baseDoLugar === spotBase(a) ? lugar : null
+  }
+
+  /** De onde as coordenadas do elemento contam: a janela, ou o canto da pagina de mentira. */
+  function origem(): { x: number; y: number } {
+    if (options.placement === 'fixed') return { x: 0, y: 0 }
+    const caixa = options.parent.getBoundingClientRect()
+    return { x: caixa.left + options.parent.clientLeft, y: caixa.top + options.parent.clientTop }
+  }
+
+  function ouvirGesto(ligar: boolean): void {
+    if (ligar) {
+      doc.addEventListener('pointermove', aoMover, true)
+      doc.addEventListener('pointerup', aoSoltar, true)
+      doc.addEventListener('pointercancel', aoCancelar, true)
+      return
+    }
+    doc.removeEventListener('pointermove', aoMover, true)
+    doc.removeEventListener('pointerup', aoSoltar, true)
+    doc.removeEventListener('pointercancel', aoCancelar, true)
+  }
+
+  /** Termina o gesto de agora, se houver, e devolve como ele estava. */
+  function encerrarGesto(): Gesto | null {
+    const atual = gesto
+    gesto = null
+    if (!atual) return null
+    clearTimeout(atual.segurar)
+    try {
+      if (anel.hasPointerCapture?.(atual.id)) anel.releasePointerCapture(atual.id)
+    } catch {
+      // A captura ja tinha acabado.
+    }
+    host.removeAttribute('data-arrasto')
+    ouvirGesto(false)
+    return atual
+  }
+
+  // **So com o projeto deixando**, e so o botao: a tela de "abrindo" nao se arrasta. O mouse
+  // arrasta depois de andar um pouco (antes disso e clique); o toque, depois de segurar,
+  // para o dedo que so passa pelo botao continuar rolando a pagina.
+  anel.addEventListener('pointerdown', (evento) => {
+    if (modo !== 'button' || aparencia?.LauncherMovable !== true || anel.hidden) return
+    if (!evento.isPrimary || (evento.pointerType === 'mouse' && evento.button !== 0)) return
+    encerrarGesto()
+    const novo: Gesto = {
+      id: evento.pointerId,
+      toque: evento.pointerType === 'touch',
+      fase: 'espera',
+      x: evento.clientX,
+      y: evento.clientY,
+      dx: 0,
+      dy: 0,
+      segurar: undefined,
+    }
+    if (novo.toque) {
+      novo.segurar = setTimeout(() => {
+        if (gesto !== novo || novo.fase !== 'espera') return
+        novo.fase = 'pronto'
+        host.setAttribute('data-arrasto', 'pronto')
+        try {
+          doc.defaultView?.navigator.vibrate?.(8)
+        } catch {
+          // Sem vibrar, o botao crescendo ja avisa.
+        }
+      }, SEGURAR_MS)
+    }
+    gesto = novo
+    ouvirGesto(true)
+  })
+
+  function aoMover(evento: PointerEvent): void {
+    const atual = gesto
+    if (!atual || evento.pointerId !== atual.id) return
+    if (atual.fase === 'espera') {
+      const andou = Math.hypot(evento.clientX - atual.x, evento.clientY - atual.y)
+      if (atual.toque) {
+        // Andou antes de segurar: a pessoa esta rolando a pagina, e nao arrastando o botao.
+        if (andou > TOQUE_FOLGA) encerrarGesto()
+        return
+      }
+      if (andou < MOUSE_LIMIAR) return
+    }
+    if (atual.fase !== 'arrastando') comecarArrasto(atual)
+    seguir(atual, evento)
+  }
+
+  function comecarArrasto(atual: Gesto): void {
+    const caixa = host.getBoundingClientRect()
+    clearTimeout(atual.segurar)
+    atual.fase = 'arrastando'
+    atual.dx = atual.x - caixa.left
+    atual.dy = atual.y - caixa.top
+    host.setAttribute('data-arrasto', 'sim')
+    try {
+      anel.setPointerCapture(atual.id)
+    } catch {
+      // Sem captura, o documento continua ouvindo o ponteiro.
+    }
+  }
+
+  /** O botao embaixo do ponteiro, sempre dentro da janela. */
+  function seguir(atual: Gesto, evento: PointerEvent): void {
+    const janela = options.viewport()
+    const o = origem()
+    const left = clamp(
+      evento.clientX - atual.dx - o.x,
+      0,
+      Math.max(0, janela.width - tamanho.width),
+    )
+    const top = clamp(
+      evento.clientY - atual.dy - o.y,
+      0,
+      Math.max(0, janela.height - tamanho.height),
+    )
+    fixar('left', px(left))
+    fixar('top', px(top))
+    fixar('right', 'auto')
+    fixar('bottom', 'auto')
+  }
+
+  function aoSoltar(evento: PointerEvent): void {
+    if (!gesto || evento.pointerId !== gesto.id) return
+    const fim = encerrarGesto()
+    // Segurou e soltou sem arrastar: nao foi um toque no botao, e nao abre.
+    if (fim?.fase === 'pronto') engolirAte = relogio() + ENGOLIR_MS
+    if (fim?.fase === 'arrastando') assentar()
+  }
+
+  function aoCancelar(evento: PointerEvent): void {
+    if (!gesto || evento.pointerId !== gesto.id) return
+    if (encerrarGesto()?.fase === 'arrastando') assentar()
+  }
+
+  /**
+   * Solto: o botao encosta na lateral mais perto, na altura em que ficou, e desliza ate la.
+   * Solto perto do lugar do cliente, volta a ele, e o lugar guardado e apagado.
+   */
+  function assentar(): void {
+    engolirAte = relogio() + ENGOLIR_MS
+    const a = aparencia
+    if (!a) return
+    const janela = options.viewport()
+    const o = origem()
+    const caixa = host.getBoundingClientRect()
+    let proximo: LauncherSpot | null = spotFromBox(
+      { left: caixa.left - o.x, top: caixa.top - o.y, width: caixa.width, height: caixa.height },
+      janela,
+      spotMargins(a),
+    )
+    if (isHomeSpot(proximo, tamanho, janela, a)) proximo = null
+    lugar = proximo
+    baseDoLugar = proximo ? spotBase(a) : ''
+    render()
+    deslizarDe(caixa)
+    options.onMove?.(proximo)
+  }
+
+  /** Do lugar em que a pessoa soltou ate a lateral, devagar; sem movimento, na hora. */
+  function deslizarDe(antes: DOMRect): void {
+    const depois = host.getBoundingClientRect()
+    const dx = antes.left - depois.left
+    const dy = antes.top - depois.top
+    const parado =
+      doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+    if ((dx === 0 && dy === 0) || parado || typeof host.animate !== 'function') return
+    host.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], {
+      duration: ASSENTAR_MS,
+      easing: 'cubic-bezier(0.2, 0, 0, 1)',
+    })
+  }
+
+  // No toque, depois de segurar, o dedo arrasta o botao e nao rola a pagina.
+  anel.addEventListener(
+    'touchmove',
+    (evento) => {
+      if (gesto && gesto.fase !== 'espera') evento.preventDefault()
+    },
+    { passive: false },
+  )
+  // Segurar o botao nao abre o menu do aparelho.
+  anel.addEventListener('contextmenu', (evento) => {
+    if (gesto) evento.preventDefault()
+  })
 
   function tema(): void {
     const escolhido = aparencia?.Theme ?? 'Auto'
@@ -386,7 +658,17 @@ export function createLauncherView(options: LauncherViewOptions): LauncherView {
     if (!host.isConnected) options.parent.appendChild(host)
 
     const quadro = launcherFrame(a, soIcone ? 'icon' : 'full', soIcone ? 0 : rotulo.scrollWidth)
-    const raio = posicionar({ source: MESSAGE_SOURCE, type: 'resize', ...quadro }, 'fixa')
+    tamanho = { width: quadro.width, height: quadro.height }
+    // No lugar que quem visita escolheu, se houver: o canto mais perto e a distancia ate ele.
+    const escolhido = lugarValido()
+    const noLugar = escolhido
+      ? spotCorner(escolhido, quadro, options.viewport(), spotMargins(a))
+      : null
+    // Arrastando, quem posiciona e o ponteiro: redesenhar (o tema, a janela) nao o puxa de volta.
+    const raio =
+      gesto?.fase === 'arrastando'
+        ? quadro.radius
+        : posicionar({ source: MESSAGE_SOURCE, type: 'resize', ...quadro, ...noLugar }, 'fixa')
     host.style.setProperty('--raio-anel', `${raio}px`)
 
     fixar('visibility', 'visible')
@@ -428,6 +710,12 @@ export function createLauncherView(options: LauncherViewOptions): LauncherView {
     fixar('display', 'block')
     if (!host.isConnected) options.parent.appendChild(host)
 
+    // Com um lugar escolhido, a tela aparece onde o botao estava: do lado e na altura dele.
+    const escolhido = lugarValido()
+    const noLugar =
+      escolhido && aparencia
+        ? spotCorner(escolhido, PAINEL, options.viewport(), spotMargins(aparencia))
+        : null
     posicionar(
       {
         source: MESSAGE_SOURCE,
@@ -436,6 +724,7 @@ export function createLauncherView(options: LauncherViewOptions): LauncherView {
         position: aparencia?.Position ?? 'BottomRight',
         offsetX: aparencia?.OffsetX,
         offsetY: aparencia?.OffsetY,
+        ...noLugar,
       },
       'auto',
     )
@@ -470,6 +759,11 @@ export function createLauncherView(options: LauncherViewOptions): LauncherView {
     },
     setAppearance(proxima) {
       aparencia = proxima
+      // O cliente desligou o arrasto, ou trocou o canto ou as distancias: o lugar cai.
+      if (lugar && (!proxima?.LauncherMovable || baseDoLugar !== spotBase(proxima))) {
+        lugar = null
+        baseDoLugar = ''
+      }
       // So `Auto` acompanha o sistema; trocar de aparencia troca o ouvinte.
       pararTema()
       pararTema = watchSystemTheme(proxima?.Theme ?? 'Auto', redesenhar)
@@ -486,6 +780,8 @@ export function createLauncherView(options: LauncherViewOptions): LauncherView {
       // O foco estava no botao e ele vai sumir: passa para o "Fechar" da tela nova,
       // e nao cai no `body` da pagina.
       const focoNoBotao = sombra.activeElement === botao
+      // O botao saiu da tela no meio de um gesto: o gesto acaba onde esta.
+      if (proximo !== 'button') encerrarGesto()
       modo = proximo
       render(mensagem)
       if (focoNoBotao && (proximo === 'loading' || proximo === 'error')) fechar.focus()
@@ -502,7 +798,16 @@ export function createLauncherView(options: LauncherViewOptions): LauncherView {
       return sombra.activeElement !== null
     },
     element: host,
+    setSpot(proximo) {
+      lugar = proximo
+      baseDoLugar = proximo && aparencia ? spotBase(aparencia) : ''
+      redesenhar()
+    },
+    get spot() {
+      return lugarValido()
+    },
     destroy() {
+      encerrarGesto()
       pararTema()
       host.remove()
     },

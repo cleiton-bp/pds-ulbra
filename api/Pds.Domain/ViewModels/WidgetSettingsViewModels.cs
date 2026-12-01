@@ -29,6 +29,10 @@ namespace Pds.Domain.ViewModels;
 /// <param name="LauncherShape">Pilula, arredondado ou quadrado.</param>
 /// <param name="LauncherTextColor">A cor do texto sobre o botao em <c>#rrggbb</c>. Nulo e automatico.</param>
 /// <param name="LauncherShadow">Sombra embaixo do botao.</param>
+/// <param name="LauncherMovable">
+/// Quem visita pode arrastar o botao para a lateral e a altura que preferir. O lugar fica
+/// guardado no navegador dela, e nao aqui.
+/// </param>
 /// <param name="FormBackgroundColor">
 /// O fundo do formulario aberto em <c>#rrggbb</c>. Nulo e o fundo do tema; com uma cor, o
 /// texto e as bordas saem dela.
@@ -154,6 +158,7 @@ public record WidgetSettingsViewModel(
     WidgetLauncherShapeEnum LauncherShape,
     string? LauncherTextColor,
     bool LauncherShadow,
+    bool LauncherMovable,
     string? FormBackgroundColor,
     WidgetMobileModeEnum MobileMode,
     WidgetOpenAnimationEnum OpenAnimation,
@@ -232,6 +237,10 @@ public record WidgetReportTypeViewModel(
 /// <param name="LauncherShape">Pilula, arredondado ou quadrado.</param>
 /// <param name="LauncherTextColor">A cor do texto sobre o botao. Nulo e automatico.</param>
 /// <param name="LauncherShadow">Sombra embaixo do botao.</param>
+/// <param name="LauncherMovable">
+/// Quem visita pode arrastar o botao. Vai com o botao porque quem arrasta e guarda o lugar
+/// e o carregador, na pagina do cliente.
+/// </param>
 /// <param name="FormBackgroundColor">
 /// O fundo da tela de "abrindo", que o carregador desenha antes do formulario chegar. Nulo
 /// e o fundo do tema.
@@ -257,6 +266,7 @@ public record WidgetLauncherViewModel(
     WidgetLauncherShapeEnum LauncherShape,
     string? LauncherTextColor,
     bool LauncherShadow,
+    bool LauncherMovable,
     string? FormBackgroundColor,
     WidgetMobileModeEnum MobileMode,
     WidgetOpenAnimationEnum OpenAnimation,

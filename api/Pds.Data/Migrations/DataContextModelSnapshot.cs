@@ -2158,6 +2158,11 @@ namespace Pds.Data.Migrations
                         .HasColumnName("launcher_label")
                         .HasComment("O texto dentro do gatilho, o botao que fica parado na pagina.");
 
+                    b.Property<bool>("LauncherMovable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("launcher_movable")
+                        .HasComment("Quem visita pode arrastar o botao para a lateral e a altura que preferir; o navegador dela guarda o lugar.");
+
                     b.Property<bool>("LauncherShadow")
                         .HasColumnType("boolean")
                         .HasColumnName("launcher_shadow")

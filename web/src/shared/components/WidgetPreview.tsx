@@ -20,6 +20,7 @@ import {
   type PreviewMessage,
   type ResizeMessage,
 } from '@/embed/protocol'
+import { type LauncherSpot, spotBase, spotCorner, spotMargins } from '@/loader/launcherSpot'
 import { createLauncherView, type LauncherView } from '@/loader/launcherView'
 import { cn } from '@/shared/lib/cn'
 import { useThemeStore } from '@/shared/lib/themeStore'
@@ -183,6 +184,14 @@ export function WidgetPreview({
   /** Fechou pelo quadro: o foco volta ao botao, como no site. */
   const fechou = useRef(false)
   const larguraDaRegra = useRef<number>(LARGURA.computer)
+  /**
+   * Onde o dono arrastou o botao da previa, com o canto e as distancias de quando arrastou.
+   * **So na memoria**: a previa nao guarda nada, para nao parecer a configuracao, e trocar o
+   * canto ou desligar o arrasto devolve o botao ao canto, como no site.
+   */
+  const [movido, setMovido] = useState<{ spot: LauncherSpot; base: string } | null>(null)
+  /** A configuracao de agora, para o arrasto saber de que canto partiu. */
+  const configuracaoAtual = useRef(settings)
 
   // O tamanho da pagina de mentira, que muda com a janela do painel e com o aparelho.
   // biome-ignore lint/correctness/useExhaustiveDependencies: o aparelho troca a largura da area, e e o gatilho de medir de novo
@@ -250,6 +259,8 @@ export function WidgetPreview({
         setAberto(true)
       },
       onCancel: () => setAberto(false),
+      onMove: (spot) =>
+        setMovido(spot ? { spot, base: spotBase(configuracaoAtual.current) } : null),
     })
     botao.current = vista
     return () => {
@@ -260,6 +271,7 @@ export function WidgetPreview({
 
   // O rascunho muda o botao na hora, como a configuracao publicada muda o do site.
   useEffect(() => {
+    configuracaoAtual.current = settings
     botao.current?.setAppearance(settings)
   }, [settings])
 
@@ -374,9 +386,23 @@ export function WidgetPreview({
   // 640 px aqui no painel, e sem isto a previa mostraria a folha do celular.
   // E o formulario aberto toma a altura que a pagina de mentira deixa (`fillHeight`): ela e
   // mais baixa que uma janela de computador, e a conta do site o deixava no minimo.
-  const lugar = pedido
-    ? placeFrame(pedido, { ...tamanho, ruleWidth: largura, fillHeight: true })
-    : null
+  const janelaDaPrevia = { ...tamanho, ruleWidth: largura, fillHeight: true }
+  // O formulario abre do lado em que o botao foi arrastado, se foi, como no site.
+  const arrastado =
+    movido && settings.LauncherMovable && movido.base === spotBase(settings) ? movido.spot : null
+  const pedidoNoLugar =
+    pedido && arrastado
+      ? {
+          ...pedido,
+          ...spotCorner(
+            arrastado,
+            placeFrame(pedido, janelaDaPrevia),
+            tamanho,
+            spotMargins(settings),
+          ),
+        }
+      : pedido
+  const lugar = pedidoNoLugar ? placeFrame(pedidoNoLugar, janelaDaPrevia) : null
   const px = (valor: number | null) => (valor === null ? undefined : `${valor}px`)
 
   // A abertura escolhida, com a conta do carregador: abrir e fechar como no site. Fechado,
@@ -385,7 +411,7 @@ export function WidgetPreview({
   const passo = frameMotion(
     settings.OpenAnimation,
     settings.OpenAnimationSpeed,
-    settings.Position,
+    pedidoNoLugar?.position ?? settings.Position,
     prefersReducedMotion(),
     lugar?.sheet ?? false,
   )

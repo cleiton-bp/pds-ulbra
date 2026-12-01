@@ -44,6 +44,9 @@ public static class WidgetSettingsDefaults
 
     public const bool LauncherShadow = false;
 
+    /// <summary>Desligado: o botao fica onde o cliente o pos, como sempre foi.</summary>
+    public const bool LauncherMovable = false;
+
     /// <summary>Nulo e o fundo do tema: claro ou escuro, conforme o tema escolhido.</summary>
     public const string? FormBackgroundColor = null;
     public const WidgetMobileModeEnum MobileMode = WidgetMobileModeEnum.Same;

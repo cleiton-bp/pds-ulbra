@@ -31,6 +31,7 @@ const aparencia: WidgetLauncherViewModel = {
   LauncherShape: 'Pill',
   LauncherTextColor: null,
   LauncherShadow: false,
+  LauncherMovable: false,
   MobileMode: 'Same',
   // Sem movimento: os casos conferem o quadro aparecer e sumir, e nao o tempo dele.
   OpenAnimation: 'None',

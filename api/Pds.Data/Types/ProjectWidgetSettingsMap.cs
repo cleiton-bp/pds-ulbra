@@ -112,6 +112,11 @@ public class ProjectWidgetSettingsMap : BaseEntityConfiguration<ProjectWidgetSet
             .IsRequired()
             .HasComment("Uma sombra embaixo do botao parado na pagina.");
 
+        builder.Property(settings => settings.LauncherMovable)
+            .HasColumnName("launcher_movable")
+            .IsRequired()
+            .HasComment("Quem visita pode arrastar o botao para a lateral e a altura que preferir; o navegador dela guarda o lugar.");
+
         builder.Property(settings => settings.MobileMode)
             .HasColumnName("mobile_mode")
             .HasConversion(new SnakeCaseEnumConverter<WidgetMobileModeEnum>())

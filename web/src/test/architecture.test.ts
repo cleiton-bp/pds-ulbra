@@ -279,13 +279,15 @@ describe('regra de dependencia entre as pastas', () => {
     // que ele desenha, com as contas, os desenhos e a cor que o quadro tambem usa; e o
     // combinado com o arquivo da captura — um tipo e o nome global, e nada que pese. E a
     // conta do movimento do quadro ao abrir e fechar, que a previa do painel tambem usa. E a
-    // camada de cima, que poe o quadro e o botao acima de um modal do site.
+    // camada de cima, que poe o quadro e o botao acima de um modal do site. E o lugar que quem
+    // visita escolheu para o botao, guardado no navegador dela.
     const PERMITIDO = new Set(
       [
         'loader/main.ts',
         'loader/areaPicker.ts',
         'loader/captureFlow.ts',
         'loader/launcherView.ts',
+        'loader/launcherSpot.ts',
         'loader/topLayer.ts',
         'embed/protocol.ts',
         'embed/launcher.ts',

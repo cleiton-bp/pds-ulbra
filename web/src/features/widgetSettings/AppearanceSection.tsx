@@ -52,6 +52,7 @@ export const BUTTON_GROUPS = {
     ['Position', 'Canto'],
     ['OffsetX', 'Distância na horizontal'],
     ['OffsetY', 'Distância na vertical'],
+    ['LauncherMovable', 'Arrastar'],
   ],
   mobile: [['MobileMode', 'No celular']],
   hiddenPages: [['HiddenPaths', 'Páginas escondidas']],
@@ -171,7 +172,8 @@ export function describePosition(draft: WidgetSettingsViewModel): string {
     draft.OffsetX === draft.OffsetY
       ? `${draft.OffsetX} px da borda`
       : `${draft.OffsetX} px na horizontal, ${draft.OffsetY} px na vertical`
-  return `${CANTOS[draft.Position]}, ${distancia}`
+  const arrasta = draft.LauncherMovable ? ', quem usa pode arrastar' : ''
+  return `${CANTOS[draft.Position]}, ${distancia}${arrasta}`
 }
 
 export function describeMobile(draft: WidgetSettingsViewModel): string {
@@ -560,6 +562,26 @@ export function PositionFields({
         </div>
         <Hint>Afaste o botão quando ele cobrir algo do seu sistema.</Hint>
       </Field>
+
+      {/* O lugar escolhido fica no navegador de quem usa, e nunca aqui: o canto acima continua
+          sendo o de todo mundo na primeira visita. */}
+      {/* A mesma caixa de liga e desliga das outras configuracoes: o titulo diz o que
+          acontece ligado, e a explicacao, a consequencia. */}
+      <label id="arrastar" className="mt-5 flex scroll-mt-6 cursor-pointer gap-2.5">
+        <input
+          type="checkbox"
+          checked={draft.LauncherMovable}
+          onChange={(evento) => change({ LauncherMovable: evento.target.checked })}
+          className="mt-1 flex-none accent-accent"
+        />
+        <span className="min-w-0">
+          <span className="block text-detail text-fg">Quem usa pode arrastar o botão</span>
+          <span className="block text-caption text-fg-muted leading-relaxed">
+            Na primeira visita ele aparece no canto acima, e quem arrastar para outra altura ou
+            lateral o encontra ali nas próximas visitas.
+          </span>
+        </span>
+      </label>
     </div>
   )
 }

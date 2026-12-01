@@ -71,6 +71,14 @@ public class WidgetSettingsDto
     public bool? LauncherShadow { get; set; }
 
     /// <summary>
+    /// Quem visita pode arrastar o botao. <b>Ausente, fica como esta</b>: e o unico campo
+    /// da aparencia que nao e obrigatorio, para o painel aberto antes desta versao
+    /// continuar salvando.
+    /// </summary>
+    /// <example>false</example>
+    public bool? LauncherMovable { get; set; }
+
+    /// <summary>
     /// O fundo do formulario aberto, em <c>#rrggbb</c>. Nulo e o fundo do tema — e, como
     /// <see cref="AccentColor"/>, nulo e valor. Com uma cor, o texto e as bordas saem
     /// dela, e o tema deixa de valer no formulario.

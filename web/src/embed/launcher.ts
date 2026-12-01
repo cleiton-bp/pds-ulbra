@@ -342,6 +342,8 @@ export function readLauncherAppearance(data: unknown): WidgetLauncherViewModel |
     OffsetY: numero(lido.OffsetY),
     LauncherIcon: umDe(lido.LauncherIcon, ICONES, 'None'),
     LauncherIconOnly: lido.LauncherIconOnly === true,
+    // So `true` liga: a resposta antiga, sem o campo, deixa o botao parado como sempre.
+    LauncherMovable: lido.LauncherMovable === true,
     LauncherSize: umDe<WidgetLauncherSize>(
       lido.LauncherSize,
       ['Small', 'Medium', 'Large'],

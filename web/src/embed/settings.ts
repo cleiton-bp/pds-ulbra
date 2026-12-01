@@ -83,6 +83,7 @@ export const DEFAULT_WIDGET_SETTINGS: WidgetSettingsViewModel = {
   // Nulo e automatico: a cor do texto sai da luminancia da cor do botao.
   LauncherTextColor: null,
   LauncherShadow: false,
+  LauncherMovable: false,
   MobileMode: 'Same',
   // A excecao ao "valor de antes": o formulario surgia de uma vez, e agora abre suave.
   OpenAnimation: 'Smooth',

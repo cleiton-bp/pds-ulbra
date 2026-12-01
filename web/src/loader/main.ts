@@ -24,6 +24,13 @@ import {
 } from '@/embed/protocol'
 import { openAreaPicker } from '@/loader/areaPicker'
 import { createCaptureHandler } from '@/loader/captureFlow'
+import {
+  readSavedSpot,
+  type SpotStorage,
+  saveSpot,
+  spotCorner,
+  spotMargins,
+} from '@/loader/launcherSpot'
 import { createLauncherView, type LauncherView } from '@/loader/launcherView'
 import { createTopLayer, type TopLayer, watchTopLayer } from '@/loader/topLayer'
 
@@ -305,13 +312,41 @@ let sumir: ReturnType<typeof setTimeout> | undefined
  * de quem visita. Sem a aparencia (o botao e do cliente), o de fabrica.
  */
 function movimento(): FrameMotion {
+  const pedido = last ? noLugarDoBotao(last) : null
   return frameMotion(
     aparencia?.OpenAnimation ?? 'Smooth',
     aparencia?.OpenAnimationSpeed ?? 'Normal',
-    last?.position ?? aparencia?.Position ?? 'BottomRight',
+    pedido?.position ?? aparencia?.Position ?? 'BottomRight',
     prefersReducedMotion(),
-    last ? placeFrame(last, janela()).sheet : false,
+    pedido ? placeFrame(pedido, janela()).sheet : false,
   )
+}
+
+/**
+ * O pedido do quadro, do lado em que quem visita deixou o botao (`LauncherMovable`). **O
+ * formulario abre de onde o botao esta**, na mesma altura da faixa livre, e nao no canto do
+ * cliente, longe dele. A folha do celular e o editor em tela cheia nao tem canto, e a conta de
+ * `placeFrame` continua ignorando o canto neles.
+ */
+function noLugarDoBotao(message: ResizeMessage): ResizeMessage {
+  const lugar = view?.spot
+  if (!lugar || !aparencia) return message
+  const v = janela()
+  const tamanho = placeFrame(message, v)
+  return { ...message, ...spotCorner(lugar, tamanho, v, spotMargins(aparencia)) }
+}
+
+/**
+ * O armazenamento do navegador de quem visita, onde fica o lugar que ela escolheu para o botao.
+ * **Pode nao existir**: janela privada e cookies bloqueados negam o acesso, e ai o botao so
+ * nao lembra, e fica no canto do cliente.
+ */
+function armazenamento(): SpotStorage | null {
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -390,6 +425,10 @@ function ensureView(): LauncherView {
       preload()
     },
     onCancel: cancel,
+    // Guardado so depois de a pessoa arrastar: quem nunca mexeu nao tem nada gravado.
+    onMove: (lugar) => {
+      if (aparencia) saveSpot(armazenamento(), key, aparencia, lugar)
+    },
   })
   return view
 }
@@ -513,8 +552,10 @@ function apply(message: ResizeMessage): void {
   if (!frame) return
   const style = frame.style
   // O tamanho limitado pela janela, a distancia do canto ate onde ela deixa, os
-  // cantos e a sombra: a conta e de `placeFrame`, a mesma do botao e da previa.
-  const lugar = soltar(message, placeFrame(message, janela()))
+  // cantos e a sombra: a conta e de `placeFrame`, a mesma do botao e da previa. Do lado em
+  // que quem visita deixou o botao, se ela o arrastou.
+  const pedido = noLugarDoBotao(message)
+  const lugar = soltar(pedido, placeFrame(pedido, janela()))
   style.width = px(lugar.width)
   style.height = px(lugar.height)
   style.borderRadius = frameRadius(lugar)
@@ -828,7 +869,11 @@ async function drawButton(leitura: Promise<WidgetLauncherViewModel | null>): Pro
   const lida = await leitura
   if (!lida?.IsEnabled) return
   aparencia = lida
-  ensureView().setAppearance(lida)
+  const vista = ensureView()
+  vista.setAppearance(lida)
+  // **Conferido a cada visita**: o lugar que a pessoa deixou na ultima vez, se o projeto ainda
+  // deixa arrastar e o canto do cliente e o mesmo. O que nao vale mais e apagado.
+  vista.setSpot(readSavedSpot(armazenamento(), key, lida))
   // Aberto antes de a leitura chegar (`RelatoFacil.open()`), o botao espera o fechar.
   if (estado === 'closed' && view?.mode !== 'error') showButton()
 }
