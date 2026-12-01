@@ -174,6 +174,9 @@ export function EditorWithPreview({
   return (
     <div
       ref={setRaiz}
+      // Avisa a casca que ha previa ao lado, na altura da tela: o pe da pagina fica com a folga
+      // da previa, e nao com a folga grande (ver `ProjectShell`).
+      data-previa-ao-lado={altura !== null || undefined}
       className={cn(
         // `grid-cols-1` e a coluna unica com minimo zero: sem ela, no celular a coluna
         // crescia ate o quadro de exemplo caber inteiro, e a tela rolava para o lado.
@@ -292,7 +295,7 @@ const FOLGA_DE_BAIXO = 16
  * janela**. Com a pagina no topo, ela comeca abaixo do titulo, e o pe dela (a area de anexar,
  * o Enviar, o botao no canto) ja esta a vista. Rolando, ela sobe ate grudar no alto e cresce
  * junto, com o pe parado: a altura que o titulo ocupava vira previa, em vez de um vao
- * embaixo. Perto do fim dos controles, ela volta a altura do topo junto com eles. Medida ao
+ * embaixo, e continua assim ate o fim da pagina, mesmo com controles mais curtos. Medida ao
  * abrir, ao rolar, quando a janela muda e quando o que vem antes dela muda de altura (um aviso
  * que aparece, um grupo que abre). Nula abaixo de `lg`, onde a previa e outra.
  */
@@ -320,10 +323,11 @@ function useAlturaDaPrevia(coluna: HTMLDivElement | null, ligada: boolean): numb
       // A grade, e nao a coluna: no fim da pagina, a grade empurra a coluna grudada para cima,
       // e medir pela coluna a faria crescer atras dela, sem parar.
       const topo = Math.max(gradeTopo, grudada)
-      // Cresce ate o pe da janela, mas nao alem do fim dos controles: mais alta que eles, a
-      // grade a empurraria para cima no fim da pagina, e o titulo da previa sumiria.
-      const controles = coluna.previousElementSibling?.getBoundingClientRect().bottom ?? pe
-      const rolando = Math.min(pe, controles) - topo
+      // **Cresce ate o pe da janela, e fica nela ate o fim da pagina.** Antes ela parava no
+      // fim dos controles: no fim da pagina encolhia junto com eles, e sobrava um vao embaixo
+      // da previa. Com a altura da janela a grade fica ao menos dessa altura, e a pagina rola o
+      // que falta para a previa aparecer inteira, com o titulo no lugar.
+      const rolando = pe - topo
       setAltura(Math.round(Math.max(ALTURA_MINIMA_DA_PREVIA, noTopo, rolando)))
     }
     // Uma medida por quadro ao rolar: a altura acompanha a rolagem, sem pular.

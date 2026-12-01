@@ -763,6 +763,10 @@ function CascaDoProjeto() {
             // cabe, o pe tem o mesmo respiro do topo, e a pagina nao rola para mostrar
             // espaco vazio.
             trabalho ? 'pb-7 lg:pb-12' : comFolgaNoPe ? 'pb-32 lg:pb-40' : 'pb-7 lg:pb-10',
+            // Com a previa ao lado na altura da tela, o pe e a folga dela (16 px): a coluna da
+            // previa so desce ate o fim da grade, e com a folga grande ela encolhia (ou subia,
+            // cortando o titulo) ao chegar no fim da pagina, deixando um vao embaixo.
+            'lg:has-[[data-previa-ao-lado]]:pb-4',
           )}
         >
           {/* Tipado nas duas pontas: sem `satisfies` aqui, campo novo no contexto
