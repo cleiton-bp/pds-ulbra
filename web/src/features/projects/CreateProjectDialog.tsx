@@ -244,7 +244,7 @@ export function CreateProjectDialog({
             <label
               key={option.value}
               className={cn(
-                'flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors duration-150 motion-reduce:transition-none',
+                'relative flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors duration-150 motion-reduce:transition-none',
                 'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-fg-muted has-[:focus-visible]:ring-inset',
                 saving ? 'cursor-not-allowed' : 'cursor-pointer',
                 marcado ? 'bg-surface-sunken' : 'hover:bg-surface',

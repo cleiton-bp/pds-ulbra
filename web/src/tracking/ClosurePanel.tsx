@@ -189,7 +189,9 @@ export function ClosurePanel({
             {acoes.SatisfactionRequired && <RequiredMark texto="obrigatória" />}
           </p>
 
-          <fieldset className="mb-3 border-0 p-0">
+          {/* `relative` segura o titulo invisivel da nota aqui dentro (ver o `sr-only` no
+              index.css). */}
+          <fieldset className="relative mb-3 border-0 p-0">
             <legend className="sr-only">Nota de 1 a 5</legend>
 
             {acoes.SatisfactionStyle === 'Stars' ? (
@@ -208,7 +210,9 @@ export function ClosurePanel({
                   <label
                     key={valor}
                     // No toque, 40: os cinco ainda cabem numa linha em 320.
-                    className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border text-body pointer-coarse:size-10 ${
+                    // `relative` segura o radio invisivel aqui dentro: sem ele, clicar
+                    // rolava o painel do botao para baixo.
+                    className={`relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border text-body pointer-coarse:size-10 ${
                       nota === valor
                         ? 'border-accent bg-surface-sunken text-fg'
                         : 'border-border text-fg-muted'

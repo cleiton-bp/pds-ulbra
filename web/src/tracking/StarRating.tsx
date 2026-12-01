@@ -45,7 +45,9 @@ export function StarRating({
               if (evento.pointerType === 'mouse' && !disabled) setPrevia(valor)
             }}
             className={cn(
-              'group flex h-11 w-11 items-center justify-center rounded-lg',
+              // `relative` segura o radio invisivel dentro da estrela (ver a regra do
+              // `sr-only` no index.css): sem ele, clicar rolava o painel do botao para baixo.
+              'group relative flex h-11 w-11 items-center justify-center rounded-lg',
               'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-[var(--focus)]',
               disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
             )}
