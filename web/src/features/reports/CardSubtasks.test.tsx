@@ -266,9 +266,9 @@ describe('as subtarefas do card aberto', () => {
 
     const circulo = await screen.findByRole('button', { name: 'Marcar #12 como feita' })
     fireEvent.click(circulo)
-    expect((await screen.findByRole('alert')).textContent).toMatch(
-      /^Não deu para marcar como feita a #12\./,
-    )
+    expect(
+      (await screen.findByRole('alert')).querySelector('[data-aviso-mensagem]')?.textContent,
+    ).toMatch(/^Não deu para marcar como feita a #12\./)
     expect(aoMoverSubtarefa).not.toHaveBeenCalled()
     await waitFor(() => expect((circulo as HTMLButtonElement).disabled).toBe(false))
   })

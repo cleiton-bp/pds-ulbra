@@ -390,47 +390,128 @@ describe('contraste dos pares de cor', () => {
 })
 
 /**
- * **O aviso de vidro escuro se le com qualquer coisa atras.** O pior caso e branco puro atras do
- * aviso (um botao claro, uma imagem): o fundo escurecido pelo `brightness`, o veu escuro por
- * cima e o reflexo branco mais forte (o da quina) decidem a cor atras do texto. A conta e a do
- * navegador, canal a canal: o filtro no fundo, depois o veu, depois o reflexo.
+ * **O aviso se le com qualquer coisa atras, e com a cor dele.** O cartao do aviso e quase
+ * opaco, com o que passa atras so insinuado; a cor do aviso (o verde do que deu certo, o
+ * vermelho do erro) cobre a parte da esquerda, cheia ate o meio. No claro ela e a cor viva
+ * sobre o branco; no escuro, a cor viva sobre o fundo do chip da mesma cor. Duas contas por
+ * tema, para o titulo (`fg`) e para a mensagem (`fg-muted`):
+ *
+ * - **sobre o vidro**: o veu do cartao por cima do pior caso atras (preto no claro; branco ja
+ *   escurecido pelo `brightness` no escuro), canal a canal, como o navegador compoe;
+ * - **sobre a cor**: a parte cheia do degrade, que e opaca, misturada em OKLab como o
+ *   `color-mix` do navegador.
  */
-describe('o aviso de vidro no escuro', () => {
-  it('o texto passa de 4,5:1 mesmo com branco puro atras do aviso', () => {
-    const css = readFileSync(join(SOURCE_ROOT, 'styles/index.css'), 'utf8')
-    const vidro = css.slice(css.indexOf('@utility vidro'), css.indexOf('@keyframes aviso-entra'))
-    const escuro = vidro.slice(vidro.indexOf('@variant dark'))
-    const comDesfoque = escuro.slice(escuro.indexOf('@supports (backdrop-filter'))
+const CORES_DO_AVISO = [
+  { onde: 'verde, do que deu certo', cor: 'chip-green-glyph', fundo: 'chip-green-surface' },
+  { onde: 'vermelho, do erro', cor: 'chip-red-glyph', fundo: 'chip-red-surface' },
+]
+const TEXTOS_DO_AVISO = [
+  { onde: 'titulo', token: 'fg' },
+  { onde: 'mensagem', token: 'fg-muted' },
+]
 
-    const brilho = Number(/brightness\(([\d.]+)\)/.exec(comDesfoque)?.[1])
-    const veu = /var\(--([\w-]+)\) (\d+)%, transparent/.exec(comDesfoque)
-    const reflexo = Number(/rgb\(255 255 255 \/ ([\d.]+)\) 0%/.exec(comDesfoque)?.[1])
-    expect(brilho, 'o fundo escurecido (brightness) sumiu do vidro escuro').toBeGreaterThan(0)
-    expect(veu, 'o veu escuro sumiu do vidro escuro').not.toBeNull()
-    expect(reflexo, 'o reflexo da quina sumiu do vidro escuro').toBeGreaterThanOrEqual(0)
+/**
+ * O cartao do aviso num tema: o veu (token e opacidade), o brilho de tras e a tinta (a forca da
+ * cor e o fundo onde ela entra, que e `aviso-fundo` quando sai do chip da cor).
+ */
+function cartaoDoAviso(escuro: boolean) {
+  const css = readFileSync(join(SOURCE_ROOT, 'styles/index.css'), 'utf8')
+  const vidro = css.slice(css.indexOf('@utility vidro'), css.indexOf('@keyframes aviso-entra'))
+  const tema = escuro
+    ? vidro.slice(vidro.indexOf('@variant dark'))
+    : vidro.slice(0, vidro.indexOf('@variant dark'))
+  const comDesfoque = tema.slice(tema.indexOf('@supports (backdrop-filter'))
+  const veu = /var\(--([\w-]+)\) (\d+)%, transparent/.exec(comDesfoque)
+  const tinta =
+    /--aviso-tinta:\s*color-mix\(\s*in oklab,\s*var\(--aviso-cor, var\(--[\w-]+\)\) (\d+)%,\s*var\(--([\w-]+)/.exec(
+      tema,
+    )
+  expect(veu, 'o veu do cartao sumiu').not.toBeNull()
+  expect(tinta, 'a tinta do aviso (--aviso-tinta) sumiu').not.toBeNull()
+  expect(vidro, 'a cor do aviso deixou de entrar pela esquerda').toMatch(
+    /background-image:[^;]*var\(--aviso-tinta\)/,
+  )
+  const brilho = escuro ? Number(/brightness\(([\d.]+)\)/.exec(comDesfoque)?.[1]) : 0
+  if (escuro) expect(brilho, 'o fundo escurecido (brightness) sumiu do escuro').toBeGreaterThan(0)
+  return {
+    veu: veu?.[1] ?? '',
+    opacidade: Number(veu?.[2]) / 100,
+    brilho,
+    forca: Number(tinta?.[1]) / 100,
+    base: tinta?.[2] ?? '',
+  }
+}
 
-    const tokens = resolveTokens(true)
-    const corDoVeu = tokens[veu?.[1] ?? ''] ?? ''
-    expect(corDoVeu).toMatch(/^#[0-9a-f]{6}$/i)
-    const opacidade = Number(veu?.[2]) / 100
+const canais = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255)
+const emHex = (rgb: number[]) =>
+  `#${rgb
+    .map((c) =>
+      Math.round(Math.min(1, Math.max(0, c)) * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`
+const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+const gama = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)
 
-    // Canal a canal, no espaco de cor da tela: o branco escurecido, o veu e o reflexo.
-    const canais = [0, 2, 4].map((i) => {
-      const doVeu = Number.parseInt(corDoVeu.slice(1 + i, 3 + i), 16) / 255
-      const comVeu = (1 - opacidade) * brilho + opacidade * doVeu
-      return (1 - reflexo) * comVeu + reflexo
-    })
-    const atras = `#${canais
-      .map((c) =>
-        Math.round(c * 255)
-          .toString(16)
-          .padStart(2, '0'),
-      )
-      .join('')}`
+/** De `#rrggbb` para OKLab, e de volta: a mistura do `color-mix(in oklab, ...)`. */
+function paraOklab(hex: string): number[] {
+  const [r = 0, g = 0, b = 0] = canais(hex).map(linear)
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ]
+}
+function deOklab([L = 0, a = 0, b = 0]: number[]): string {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+  return emHex(
+    [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+    ].map(gama),
+  )
+}
+const misturaOklab = (a: string, b: string, parteDeA: number) => {
+  const [oa, ob] = [paraOklab(a), paraOklab(b)]
+  return deOklab(oa.map((v, i) => parteDeA * v + (1 - parteDeA) * (ob[i] ?? 0)))
+}
 
-    expect(contrast(tokens.fg ?? '#000', atras)).toBeGreaterThanOrEqual(4.5)
+for (const escuro of [false, true]) {
+  const tema = escuro ? 'escuro' : 'claro'
+  describe(`o aviso no ${tema}`, () => {
+    for (const texto of TEXTOS_DO_AVISO) {
+      it(`a ${texto.onde} passa de 4,5:1 sobre o vidro, mesmo com ${escuro ? 'branco' : 'preto'} puro atras`, () => {
+        const { veu, opacidade, brilho } = cartaoDoAviso(escuro)
+        const tokens = resolveTokens(escuro)
+        const corDoVeu = tokens[veu] ?? ''
+        expect(corDoVeu).toMatch(/^#[0-9a-f]{6}$/i)
+        const atras = emHex(canais(corDoVeu).map((c) => opacidade * c + (1 - opacidade) * brilho))
+        expect(contrast(tokens[texto.token] ?? '#000', atras)).toBeGreaterThanOrEqual(4.5)
+      })
+      for (const cor of CORES_DO_AVISO) {
+        it(`a ${texto.onde} passa de 4,5:1 na parte cheia do ${cor.onde}`, () => {
+          const { base, forca } = cartaoDoAviso(escuro)
+          const tokens = resolveTokens(escuro)
+          const [corDoAviso = '', fundo = ''] = [
+            tokens[cor.cor],
+            tokens[base === 'aviso-fundo' ? cor.fundo : base],
+          ]
+          expect(corDoAviso).toMatch(/^#[0-9a-f]{6}$/i)
+          expect(fundo).toMatch(/^#[0-9a-f]{6}$/i)
+          const ponta = misturaOklab(corDoAviso, fundo, forca)
+          expect(contrast(tokens[texto.token] ?? '#000', ponta)).toBeGreaterThanOrEqual(4.5)
+        })
+      }
+    }
   })
-})
+}
 
 /**
  * O favicon (`public/marca.svg`) e carregado como **documento proprio**, sem acesso

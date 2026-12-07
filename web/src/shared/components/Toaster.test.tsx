@@ -10,14 +10,17 @@ import { toast, useToastStore } from '@/shared/components/toastStore'
 /**
  * O QUE ESTES TESTES TRAVAM: onde o aviso aparece, e como o leitor de tela o ouve.
  *
- * - **O aviso fica sempre no alto da pagina**, com dialogo aberto ou nao: dentro do
- *   dialogo ele mudava de lugar a cada um. E continua lido pelo leitor de tela com o
+ * - **O aviso fica sempre no alto da pagina, a direita**, com dialogo aberto ou nao: dentro
+ *   do dialogo ele mudava de lugar a cada um. E continua lido pelo leitor de tela com o
  *   dialogo aberto, que esconde o resto da pagina: a regiao tem `aria-live`, e a
  *   biblioteca que esconde respeita isso. O clique nele nao fecha o dialogo (`Modal`).
  * - **O erro e `alert`; a confirmacao, `status`.**
- * - **O aviso some sozinho em 5 s; com botao, fica 12 s**, e o botao roda e fecha. O
- *   erro so sai no X, e o ponteiro em cima para a contagem.
+ * - **O aviso some sozinho em 5 s; o erro, em 10 s; com botao, fica 12 s**, e o botao roda
+ *   e fecha. O ponteiro em cima para a contagem, e o X fecha antes.
  *   "Fechar aviso" tira so aquele.
+ * - **Os avisos viram uma pilha**: fechada, so o mais novo aparece inteiro; com o ponteiro,
+ *   ela abre e a contagem de todos para. **Arrastar para o lado fecha o aviso**; soltar antes
+ *   do ponto o devolve ao lugar.
  */
 
 /** O card aberto, e dentro dele um dialogo que abre por cima — o de pedir informacao. */
@@ -50,6 +53,7 @@ function regiaoDe(mensagem: string): HTMLElement {
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  vi.restoreAllMocks()
   useToastStore.setState({ toasts: [] })
 })
 
@@ -132,16 +136,22 @@ describe('o aviso', () => {
     expect(screen.queryByText('#13 movido.')).toBeNull()
   })
 
-  it('o erro fica ate ser fechado: quem le devagar nao perde o que deu errado', () => {
+  it('o erro fica mais tempo, 10 s, e sai sozinho; o X fecha antes', () => {
     vi.useFakeTimers()
     render(<Toaster />)
     act(() => {
       toast.error('Não deu para salvar agora.')
     })
-    act(() => vi.advanceTimersByTime(60_000))
+    act(() => vi.advanceTimersByTime(9999))
     expect(screen.getByText('Não deu para salvar agora.')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar aviso' }))
+    act(() => vi.advanceTimersByTime(1))
     expect(screen.queryByText('Não deu para salvar agora.')).toBeNull()
+
+    act(() => {
+      toast.error('Não deu para arquivar agora.')
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar aviso' }))
+    expect(screen.queryByText('Não deu para arquivar agora.')).toBeNull()
   })
 
   it('o ponteiro em cima para a contagem, e sair retoma de onde parou', () => {
@@ -151,14 +161,61 @@ describe('o aviso', () => {
       toast.done('#14 movido.')
     })
     act(() => vi.advanceTimersByTime(3000))
-    const aviso = screen.getByRole('status')
-    fireEvent.pointerEnter(aviso)
+    const pilha = screen.getByRole('status').closest('[data-toasts]') as HTMLElement
+    fireEvent.pointerEnter(pilha)
     act(() => vi.advanceTimersByTime(10_000))
     expect(screen.getByText('#14 movido.')).toBeTruthy()
-    fireEvent.pointerLeave(aviso)
+    fireEvent.pointerLeave(pilha)
     act(() => vi.advanceTimersByTime(1999))
     expect(screen.getByText('#14 movido.')).toBeTruthy()
     act(() => vi.advanceTimersByTime(1))
     expect(screen.queryByText('#14 movido.')).toBeNull()
+  })
+})
+
+describe('a pilha de avisos', () => {
+  it('fechada, so o mais novo aparece inteiro; com o ponteiro, ela abre e todos param', () => {
+    vi.useFakeTimers()
+    render(<Toaster />)
+    act(() => {
+      toast.done('Primeiro.')
+      toast.done('Segundo.')
+      toast.done('Terceiro.')
+    })
+    const conteudoDe = (texto: string) =>
+      screen.getByText(texto).closest('[data-aviso-conteudo]') as HTMLElement
+    expect(conteudoDe('Terceiro.').className).toContain('opacity-100')
+    expect(conteudoDe('Primeiro.').className).toContain('opacity-0')
+
+    const pilha = screen.getByText('Terceiro.').closest('[data-toasts]') as HTMLElement
+    fireEvent.pointerEnter(pilha)
+    expect(conteudoDe('Primeiro.').className).toContain('opacity-100')
+    act(() => vi.advanceTimersByTime(20_000))
+    expect(screen.getAllByRole('status')).toHaveLength(3)
+    fireEvent.pointerLeave(pilha)
+    act(() => vi.advanceTimersByTime(5000))
+    expect(screen.queryAllByRole('status')).toHaveLength(0)
+  })
+
+  it('arrastar para o lado fecha o aviso; soltar antes do ponto devolve ao lugar', () => {
+    render(<Toaster />)
+    act(() => {
+      toast.done('#21 arquivado.')
+    })
+    const aviso = screen.getByRole('status')
+    const arrastar = (ate: number) => {
+      fireEvent.pointerDown(aviso, { clientX: 100, pointerId: 1, button: 0, pointerType: 'mouse' })
+      fireEvent.pointerMove(aviso, { clientX: 100 + ate / 2, pointerId: 1 })
+      fireEvent.pointerMove(aviso, { clientX: 100 + ate, pointerId: 1 })
+      fireEvent.pointerUp(aviso, { clientX: 100 + ate, pointerId: 1 })
+    }
+    vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValue(1000)
+    arrastar(40)
+    expect(screen.getByText('#21 arquivado.')).toBeTruthy()
+    expect(aviso.style.transform).toContain('translateX(0px)')
+
+    vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValue(1000)
+    arrastar(140)
+    expect(screen.queryByText('#21 arquivado.')).toBeNull()
   })
 })
