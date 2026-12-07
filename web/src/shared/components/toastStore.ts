@@ -32,6 +32,8 @@ export interface Toast {
   action?: ToastAction
   /** Fechado, e ainda saindo: some devagar antes de deixar a lista (ver `dismiss`). */
   saindo?: boolean
+  /** Quanto o aviso fica, em ms: a barra do tempo encolhe nele. Nulo no que só sai no X. */
+  duracao?: number | null
 }
 
 /** O que mais o aviso pode ter: o botao, e quanto tempo fica. */
@@ -49,14 +51,14 @@ interface ToastState {
   resume: (id: string) => void
 }
 
-/** Quanto o aviso fica: o simples, e o que tem botao. */
 /**
- * **Tempo para ler e para agir.** O aviso comum fica 5 segundos, e o com botao
- * ("Desfazer", "Ver o relato") fica 12, os dois parando enquanto o ponteiro ou o foco
- * estao nele. **O erro nao some sozinho**: ele diz o que deu errado, e sumir em 4
- * segundos deixava quem leu devagar sem saber o que fazer. Fecha no X.
+ * **Tempo para ler e para agir.** O aviso comum fica 5 segundos, o de erro fica 10 (ele diz o
+ * que deu errado, e quem le devagar precisa de tempo) e o com botao ("Desfazer", "Ver o
+ * relato") fica 12. Todos param enquanto o ponteiro ou o foco estao na pilha, e todos saem
+ * sozinhos: o erro que so saia no X ficava parado na tela de quem ja tinha lido.
  */
 const DURACAO_MS = 5000
+const DURACAO_ERRO_MS = 10_000
 const DURACAO_COM_BOTAO_MS = 12_000
 
 /** Quanto o aviso leva para sair: o tempo da animacao de saida (`animate-aviso-sai`). */
@@ -74,7 +76,7 @@ export const useToastStore = create<ToastState>((set) => {
 
   /**
    * **Fechar e sair devagar.** O aviso fica marcado como saindo pelo tempo da animacao (ele
-   * sobe sumindo, e os de baixo sobem junto), e so entao deixa a lista. Quem pede menos
+   * sobe sumindo, ou termina de sair para o lado em que foi arrastado), e so entao deixa a lista. Quem pede menos
    * movimento ao sistema ve ele sumir na hora, e sem `matchMedia` (os testes) tambem.
    */
   const dismiss = (id: string) => {
@@ -104,12 +106,12 @@ export const useToastStore = create<ToastState>((set) => {
     toasts: [],
     push: (tone, message, options) => {
       const id = crypto.randomUUID()
-      set((state) => ({
-        toasts: [...state.toasts, { id, tone, message, action: options?.action }],
-      }))
       const duracao =
         options?.durationMs ??
-        (tone === 'danger' ? null : options?.action ? DURACAO_COM_BOTAO_MS : DURACAO_MS)
+        (options?.action ? DURACAO_COM_BOTAO_MS : tone === 'danger' ? DURACAO_ERRO_MS : DURACAO_MS)
+      set((state) => ({
+        toasts: [...state.toasts, { id, tone, message, action: options?.action, duracao }],
+      }))
       if (duracao !== null) contar(id, duracao)
       return id
     },

@@ -707,7 +707,7 @@ describe('os campos do card', () => {
     expect(screen.getByRole('combobox', { name: 'Responsável' }).textContent).toContain('Ninguém')
     expect(screen.queryByText('Salvando…')).toBeNull()
     // O aviso diz o campo e o motivo da API.
-    expect(screen.getByRole('alert').textContent).toMatch(
+    expect(screen.getByRole('alert').querySelector('[data-aviso-mensagem]')?.textContent).toMatch(
       /^Não deu para mudar o responsável\. Esta pessoa não está no time/,
     )
     expect(aoMudar).not.toHaveBeenCalled()

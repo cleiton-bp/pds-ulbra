@@ -325,9 +325,9 @@ describe('corrigir e apagar o comentario entre o time', () => {
       within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Apagar' }),
     )
 
-    expect((await screen.findByRole('alert')).textContent).toMatch(
-      /^Não deu para apagar o comentário\./,
-    )
+    expect(
+      (await screen.findByRole('alert')).querySelector('[data-aviso-mensagem]')?.textContent,
+    ).toMatch(/^Não deu para apagar o comentário\./)
     expect(screen.getByText('Acho que e o gateway.')).toBeTruthy()
   })
 })
