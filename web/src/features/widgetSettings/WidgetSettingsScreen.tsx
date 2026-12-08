@@ -21,6 +21,7 @@ import { VisibilityPill } from '@/features/widgetSettings/ButtonGroup'
 import { ColorSwatch } from '@/features/widgetSettings/ColorChoice'
 import { Button } from '@/shared/components/Button'
 import { EditorWithPreview } from '@/shared/components/EditorWithPreview'
+import type { MotivoForaDaPrevia } from '@/shared/components/ForaDaPrevia'
 import { MovedAnchors } from '@/shared/components/MovedAnchors'
 import { LARGURA_DA_PREVIA_DO_FORMULARIO, PreviewSection } from '@/shared/components/PreviewSection'
 import { SettingsGroup } from '@/shared/components/SettingsGroup'
@@ -94,15 +95,44 @@ export function WidgetSettingsScreen() {
 
   // Sempre em Computador ao abrir; a pessoa troca nas abas da previa.
   const [aparelho, setAparelho] = useState<PreviewDevice>('computer')
-  const [posicaoAberta, setPosicaoAberta] = useState(false)
-  /** A Aparência abre aberta (`defaultOpen`): e o contorno do botao que a previa mostra. */
-  const [aparenciaAberta, setAparenciaAberta] = useState(true)
+  /** O grupo aberto. A Aparência abre aberta (`defaultOpen`): e o contorno do botao. */
+  const [aberto, setAberto] = useState<GrupoDoBotao | null>('aparencia')
+  function acompanhar(grupo: GrupoDoBotao) {
+    return {
+      onToggle: (abriu: boolean) =>
+        setAberto((atual) => (abriu ? grupo : atual === grupo ? null : atual)),
+    }
+  }
 
-  const realce: PreviewHighlight | null = posicaoAberta
-    ? 'distance'
-    : aparenciaAberta
-      ? 'button'
-      : null
+  // **A previa mostra o que o grupo aberto muda, ou diz por que nao.** A Posição acende as
+  // guias da distancia; a Aparência, a Animação (o botao e o que se clica para ver o formulario
+  // abrir) e o No celular, no celular, contornam o botao. No computador, o No celular nao muda
+  // nada, e a previa nao troca de aparelho sozinha: ela diz isso e oferece o celular. As
+  // Páginas escondidas nao tem como aparecer numa pagina de exemplo, e a previa diz isso.
+  const realce: PreviewHighlight | null =
+    aberto === 'posicao'
+      ? 'distance'
+      : aberto === 'aparencia' ||
+          aberto === 'animacao' ||
+          (aberto === 'celular' && aparelho === 'phone')
+        ? 'button'
+        : null
+  const fora: MotivoForaDaPrevia | null =
+    aberto === 'celular' && aparelho === 'computer'
+      ? {
+          texto: 'No computador nada muda, porque isto vale só para telas de celular.',
+          acao: (
+            <Button size="sm" onClick={() => setAparelho('phone')}>
+              Ver no celular
+            </Button>
+          ),
+        }
+      : aberto === 'paginas'
+        ? {
+            texto:
+              'A prévia é uma página de exemplo, então as páginas escondidas só valem no seu sistema.',
+          }
+        : null
 
   // O guia desta tela, depois que a configuracao chega.
   useScreenGuide(
@@ -220,6 +250,7 @@ export function WidgetSettingsScreen() {
                 onDeviceChange={setAparelho}
                 highlight={realce}
                 hint="Clique no botão para abrir o formulário."
+                fora={fora}
               />
             }
             // No celular, a previa abre numa folha pelo "Ver prévia", e o Publicar fica ao
@@ -235,12 +266,7 @@ export function WidgetSettingsScreen() {
               ) : null
             }
           >
-            <ButtonGroups
-              draft={draft}
-              change={change}
-              onPositionToggle={setPosicaoAberta}
-              onAppearanceToggle={setAparenciaAberta}
-            />
+            <ButtonGroups draft={draft} change={change} acompanhar={acompanhar} />
 
             <p className="mt-2 text-detail text-fg-muted leading-relaxed">
               O que o formulário pergunta fica em{' '}
@@ -267,6 +293,9 @@ export function WidgetSettingsScreen() {
 /** O nome do acordeao desta tela: abrir um grupo fecha o outro. Ver `SettingsGroup`. */
 const ACORDEAO = 'botao'
 
+/** Os grupos da tela, para a previa saber qual esta aberto. */
+type GrupoDoBotao = 'aparencia' | 'posicao' | 'animacao' | 'celular' | 'paginas'
+
 /**
  * Os assuntos, no acordeao. A Aparência abre sozinha: e o que a pessoa ajusta na
  * primeira hora. A Animação e a do formulario, e mora aqui porque sai do botao.
@@ -274,13 +303,12 @@ const ACORDEAO = 'botao'
 function ButtonGroups({
   draft,
   change,
-  onPositionToggle,
-  onAppearanceToggle,
+  acompanhar,
 }: {
   draft: WidgetSettingsViewModel
   change: (patch: Partial<WidgetSettingsViewModel>) => void
-  onPositionToggle: (open: boolean) => void
-  onAppearanceToggle: (open: boolean) => void
+  /** Liga o grupo a previa: aberto, ele diz o que ela mostra. */
+  acompanhar: (grupo: GrupoDoBotao) => { onToggle: (abriu: boolean) => void }
 }) {
   const { appearance, position, animation, mobile, hiddenPages } = BUTTON_GROUPS
 
@@ -301,7 +329,7 @@ function ButtonGroups({
         }
         changes={groupChanges(draft, appearance)}
         onReset={() => change(resetPatch(draft, appearance))}
-        onToggle={onAppearanceToggle}
+        {...acompanhar('aparencia')}
         defaultOpen
       >
         <AppearanceFields draft={draft} change={change} />
@@ -314,7 +342,7 @@ function ButtonGroups({
         value={describePosition(draft)}
         changes={groupChanges(draft, position)}
         onReset={() => change(resetPatch(draft, position))}
-        onToggle={onPositionToggle}
+        {...acompanhar('posicao')}
       >
         <PositionFields draft={draft} change={change} />
       </SettingsGroup>
@@ -326,6 +354,7 @@ function ButtonGroups({
         value={describeAnimation(draft)}
         changes={groupChanges(draft, animation)}
         onReset={() => change(resetPatch(draft, animation))}
+        {...acompanhar('animacao')}
       >
         <AnimationFields draft={draft} change={change} />
       </SettingsGroup>
@@ -337,6 +366,7 @@ function ButtonGroups({
         value={describeMobile(draft)}
         changes={groupChanges(draft, mobile)}
         onReset={() => change(resetPatch(draft, mobile))}
+        {...acompanhar('celular')}
       >
         <MobileFields draft={draft} change={change} />
         {/* A previa nao troca de aparelho sozinha: diz onde ver o efeito daqui. */}
@@ -352,6 +382,7 @@ function ButtonGroups({
         value={describeHiddenPages(draft)}
         changes={groupChanges(draft, hiddenPages)}
         onReset={() => change(resetPatch(draft, hiddenPages))}
+        {...acompanhar('paginas')}
       >
         <HiddenPagesFields draft={draft} change={change} />
       </SettingsGroup>

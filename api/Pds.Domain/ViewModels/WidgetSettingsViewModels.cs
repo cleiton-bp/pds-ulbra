@@ -100,6 +100,13 @@ namespace Pds.Domain.ViewModels;
 /// caixa; a escolha final e de quem escreve o relato, e o projeto nao manda
 /// nela.</para>
 /// </param>
+/// <param name="InfoRequestEnabled">
+/// Se o time pode pedir informacao a quem relatou. Tambem das regras do ciclo.
+///
+/// <para><b>Desligado, a ferramenta nem mostra a caixa de aceitar duvidas</b>: a
+/// resposta dela so serve ao pedido de informacao, e perguntar o que nao vai ser
+/// usado faria a pessoa decidir por nada.</para>
+/// </param>
 /// <param name="IdentityMode">
 /// Como quem relata e reconhecido neste projeto.
 ///
@@ -181,6 +188,7 @@ public record WidgetSettingsViewModel(
     Guid? DefaultReportType,
     ReportTitleModeEnum ReportTitleMode,
     bool AcceptsQuestionsDefault,
+    bool InfoRequestEnabled,
     ReporterIdentityModeEnum IdentityMode,
     ReportVisibilityEnum Visibility,
     bool AsksForName,

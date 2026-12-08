@@ -18,6 +18,7 @@ import { type StateDraft, StateEditor } from '@/features/projectStates/StateEdit
 import { Button } from '@/shared/components/Button'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 import { EditorWithPreview } from '@/shared/components/EditorWithPreview'
+import { ForaDaPrevia } from '@/shared/components/ForaDaPrevia'
 import { HowItWorks } from '@/shared/components/HowItWorks'
 import { LeaveGuard } from '@/shared/components/LeaveGuard'
 import { LiveBadge } from '@/shared/components/LiveBadge'
@@ -36,6 +37,8 @@ import { CYCLE_DEFAULTS } from '@/shared/lib/factoryDefaults'
 import { semMovimento } from '@/shared/lib/rolagemSuave'
 import { useScreenGuide } from '@/shared/tour/guideStore'
 
+/** A coluna que se esta escrevendo no campo "Nova coluna", na previa. */
+const NOVA_COLUNA = 'nova-coluna'
 /** O nome do acordeao desta tela: uma coluna aberta de cada vez. Ver `SortableListItem`. */
 const ACORDEAO = 'colunas'
 
@@ -657,13 +660,20 @@ export function ProjectStatesScreen() {
     return null
   }
 
-  // A coluna aberta entra na vista do quadro de exemplo, devagar: aberta a quarta, o
+  // A coluna nova aparece na previa enquanto o nome dela e escrito, no lugar onde a API vai
+  // cria-la (antes da que encerra, quando o encerramento e pela ultima), realcada como a
+  // aberta: sem isto, so depois de criar dava para ver onde ela ficava.
+  const nomeNovo = name.trim()
+  const novaNaPrevia = aberto === null && nomeNovo.length > 0
+  const realcada = aberto ?? (novaNaPrevia ? NOVA_COLUNA : null)
+
+  // A coluna realcada entra na vista do quadro de exemplo, devagar: aberta a quarta, o
   // quadro estreito so mostrava as duas primeiras, e a mudanca acontecia fora da vista.
   const quadroDaPrevia = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!aberto) return
+    if (!realcada) return
     const coluna = quadroDaPrevia.current?.querySelector<HTMLElement>(
-      `[data-column-id="${CSS.escape(aberto)}"]`,
+      `[data-column-id="${CSS.escape(realcada)}"]`,
     )
     const faixa = coluna?.parentElement
     if (!coluna || !faixa) return
@@ -681,7 +691,7 @@ export function ProjectStatesScreen() {
     if (typeof faixa.scrollTo === 'function')
       faixa.scrollTo({ left: destino, behavior: semMovimento() ? 'auto' : 'smooth' })
     else faixa.scrollLeft = destino
-  }, [aberto])
+  }, [realcada])
 
   // A previa: as colunas ativas na ordem, com a aberta como esta escrita agora.
   const naPrevia: MiniBoardColumn[] = (states ?? [])
@@ -703,6 +713,14 @@ export function ProjectStatesScreen() {
             : (etapasProntas.find((etapa) => etapa.PublicId === etapaId)?.Label ?? null),
       }
     })
+  if (novaNaPrevia) {
+    const antesDaQueEncerra = encerraNaUltima && naPrevia.length > 0
+    naPrevia.splice(antesDaQueEncerra ? naPrevia.length - 1 : naPrevia.length, 0, {
+      id: NOVA_COLUNA,
+      name: nomeNovo,
+      publicStage: null,
+    })
+  }
 
   return (
     <div className="max-w-6xl">
@@ -767,9 +785,17 @@ export function ProjectStatesScreen() {
                   {sujo ? 'ainda não salvo' : 'igual ao quadro'}
                 </span>
               </header>
-              <p className="mb-3 text-detail text-fg-muted leading-relaxed">
-                Embaixo de cada coluna, o que quem relatou vê. O card é de exemplo.
-              </p>
+              {colunaAberta && !colunaAberta.IsActive ? (
+                // Desativada, ela nao entra no quadro: a previa diz isso, em vez de nao realcar
+                // nada.
+                <ForaDaPrevia>
+                  Esta coluna está desativada e não aparece no quadro até ser ativada de novo.
+                </ForaDaPrevia>
+              ) : (
+                <p className="mb-3 text-detail text-fg-muted leading-relaxed">
+                  Embaixo de cada coluna, o que quem relatou vê. O card é de exemplo.
+                </p>
+              )}
               {naPrevia.length > 0 ? (
                 // Colunas mais largas que as do quadro de arrastar: o card e o prazo quebravam
                 // em tres linhas cada. A aberta fica realcada e entra na vista (acima).
@@ -777,7 +803,7 @@ export function ProjectStatesScreen() {
                   <MiniBoard
                     columns={naPrevia}
                     columnClassName="w-44"
-                    highlightColumnId={aberto}
+                    highlightColumnId={realcada}
                     card={{
                       title: 'Erro ao finalizar a compra',
                       due: {

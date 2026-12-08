@@ -119,6 +119,9 @@ export const DEFAULT_WIDGET_SETTINGS: WidgetSettingsViewModel = {
   // formulario, mas a resposta dela pertence ao ciclo do relato. O teste de
   // divergencia le os tres arquivos.
   AcceptsQuestionsDefault: true,
+  // **Tambem de `CycleSettingsDefaults.cs`.** Com a API fora do ar, a caixa de aceitar
+  // duvidas aparece, como sempre apareceu.
+  InfoRequestEnabled: true,
   // **Nem deste**: vem de `IdentitySettingsDefaults.cs`. O modo decide se a
   // ferramenta guarda um codigo e oferece "os meus relatos": o codigo pessoal, de
   // fabrica, porque nao identifica ninguem e devolve a lista a quem relatou.

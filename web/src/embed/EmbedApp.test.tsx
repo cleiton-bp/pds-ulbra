@@ -693,6 +693,23 @@ describe('aceitar responder dúvidas', () => {
     // não teria como saber que respondeu por engano a mesma coisa duas vezes.
     expect((caixa() as HTMLInputElement).checked).toBe(true)
   })
+
+  it('com o pedido de informação desligado, a caixa não aparece, e o relato vai sem resposta', async () => {
+    abrir(comSettings({ InfoRequestEnabled: false }))
+    expect(screen.queryByRole('checkbox', { name: /Pode me perguntar algo/ })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }))
+    // Nulo e "ninguem perguntou": a API aplica o padrao do projeto.
+    await waitFor(() =>
+      expect(dublê.criar).toHaveBeenCalledWith(expect.objectContaining({ AcceptsQuestions: null })),
+    )
+  })
+
+  it('a API de antes do campo não o manda, e a caixa aparece como sempre', () => {
+    const { InfoRequestEnabled: _, ...semOCampo } = PADRAO
+    abrir(semOCampo as typeof PADRAO)
+    expect((caixa() as HTMLInputElement).checked).toBe(true)
+  })
 })
 describe('o código pessoal', () => {
   afterEach(() => {

@@ -106,6 +106,7 @@ export function WidgetPreview({
   ajustada = false,
   cabecalho,
   dica,
+  aviso,
 }: {
   settings: WidgetSettingsViewModel
   /** Os anexos do rascunho, na tela de Anexos. Sem eles, o formulario sai sem a area de anexar. */
@@ -145,6 +146,8 @@ export function WidgetPreview({
   cabecalho?: ReactNode
   /** A frase do que olhar, numa linha curta entre as abas e a pagina de mentira. */
   dica?: ReactNode
+  /** No lugar da frase, o aviso de que a parte aberta nao aparece aqui (`ForaDaPrevia`). */
+  aviso?: ReactNode
 }) {
   const origemDaFerramenta = new URL(environment.embedUrl).origin
   const aquiMesmo = typeof window !== 'undefined' ? window.location.origin : null
@@ -456,7 +459,12 @@ export function WidgetPreview({
       {/* Abas, e nao escolhas de configuracao: trocar o aparelho so muda o que se ve
           aqui, e nao grava nada. Com o cabecalho, ele fica a esquerda e as abas a direita;
           sem espaco, as abas descem para a linha de baixo. */}
-      <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2', dica ? 'mb-2' : 'mb-3')}>
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-x-3 gap-y-2',
+          dica || aviso ? 'mb-2' : 'mb-3',
+        )}
+      >
         {cabecalho && <div className="mr-auto min-w-0">{cabecalho}</div>}
         <div
           role="tablist"
@@ -500,7 +508,7 @@ export function WidgetPreview({
           </span>
         )}
       </div>
-      {dica && <p className="mb-3 text-detail text-fg-muted leading-relaxed">{dica}</p>}
+      {aviso ?? (dica && <p className="mb-3 text-detail text-fg-muted leading-relaxed">{dica}</p>)}
 
       {escondido && (
         <p className="mb-3 text-detail text-fg-muted">

@@ -28,6 +28,7 @@ import { Button } from '@/shared/components/Button'
 import { CARD_COLOR_CLASSES } from '@/shared/components/CardChip'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 import { EditorWithPreview } from '@/shared/components/EditorWithPreview'
+import type { MotivoForaDaPrevia } from '@/shared/components/ForaDaPrevia'
 import { HowItWorks } from '@/shared/components/HowItWorks'
 import { LeaveGuard } from '@/shared/components/LeaveGuard'
 import {
@@ -192,6 +193,24 @@ export function ReportTypesScreen() {
       DefaultReportType: aberto ?? ferramenta.DefaultReportType ?? null,
     }
   }, [ferramenta, types, aberto, rascunho])
+
+  // **A previa mostra o tipo aberto mesmo quando quem relata nao o ve**, para dar para
+  // escrever olhando, e diz isso: desativado, ou com o seletor escondido e outro tipo
+  // pre-marcado (ai so o pre-marcado existe no formulario).
+  const preMarcado = ferramenta
+    ? (types?.find((tipo) => tipo.IsActive && tipo.PublicId === ferramenta.DefaultReportType) ??
+      types?.find((tipo) => tipo.IsActive))
+    : undefined
+  const fora: MotivoForaDaPrevia | null =
+    aberto === null || !ferramenta
+      ? null
+      : tipoAberto && !tipoAberto.IsActive
+        ? { texto: 'Desativado, este tipo não aparece para quem relata, só aqui na prévia.' }
+        : !ferramenta.ShowsTypeField && preMarcado && aberto !== preMarcado.PublicId
+          ? {
+              texto: `Com o seletor de tipo desligado, quem relata só vê o tipo ${preMarcado.Name}, e este aparece só aqui na prévia.`,
+            }
+          : null
 
   /** O foco vai para `id` depois do proximo desenho: o alvo so existe depois dele. */
   function devolverFoco(id: string) {
@@ -389,6 +408,7 @@ export function ReportTypesScreen() {
               dirty={sujo}
               startOpen
               hint="Os tipos ativos, com o que você está mudando aberto."
+              fora={fora}
             />
           ) : ferramentaFalhou ? (
             <PreviewUnavailable onRetry={lerFerramenta} />

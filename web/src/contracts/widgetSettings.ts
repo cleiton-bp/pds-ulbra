@@ -236,6 +236,14 @@ export interface WidgetSettingsViewModel {
    */
   AcceptsQuestionsDefault: boolean
   /**
+   * Se o time pode pedir informacao a quem relatou. Tambem das regras do ciclo.
+   *
+   * **Desligado, a ferramenta nem mostra a caixa de aceitar duvidas**: a resposta
+   * dela so serve ao pedido de informacao. A API de antes deste campo nao o manda,
+   * e o quadro trata o ausente como ligado, mostrando a caixa como sempre.
+   */
+  InfoRequestEnabled: boolean
+  /**
    * Como quem relata e reconhecido neste projeto.
    *
    * **A ferramenta precisa saber, e o cliente nao configura isso nela.** E o modo

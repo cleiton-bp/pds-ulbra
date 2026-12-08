@@ -6,7 +6,10 @@ import { DEFAULT_WIDGET_SETTINGS } from '@/embed/settings'
 import { FORM_BACKGROUNDS, paletteColor } from '@/features/widgetSettings/buttonPalette'
 import { ColorChoice } from '@/features/widgetSettings/ColorChoice'
 import { Button } from '@/shared/components/Button'
+import { Desdobra } from '@/shared/components/Desdobra'
 import { EditorWithPreview } from '@/shared/components/EditorWithPreview'
+import type { MotivoForaDaPrevia } from '@/shared/components/ForaDaPrevia'
+import { MovedAnchors } from '@/shared/components/MovedAnchors'
 import { LARGURA_DA_PREVIA_DO_FORMULARIO, PreviewSection } from '@/shared/components/PreviewSection'
 import { Select } from '@/shared/components/Select'
 import { Check, Field, Hint, RadioGroup } from '@/shared/components/SettingsControls'
@@ -75,6 +78,98 @@ const PARTE_NA_PREVIA: Record<Grupo, PreviewHighlight> = {
   box: 'form-box',
   name: 'form-name',
   submit: 'form-submit',
+}
+
+type TipoDoFormulario = WidgetSettingsViewModel['Types'][number]
+
+/** O tipo que o formulario mostra ao abrir: o pre-marcado, senao o primeiro da lista. */
+function tipoMarcado(draft: WidgetSettingsViewModel): TipoDoFormulario | undefined {
+  return draft.Types.find((tipo) => tipo.PublicId === draft.DefaultReportType) ?? draft.Types[0]
+}
+
+/** O nome da caixa so aparece no tipo que tem perguntas e a caixa juntos. */
+function mostraNomeDaCaixa(tipo: TipoDoFormulario): boolean {
+  return tipo.Questions.length > 0 && tipo.ShowsTextBox
+}
+
+/**
+ * Os tipos em que o nome da caixa aparece hoje. Com o seletor escondido, so o pre-marcado
+ * existe no formulario, e e so ele que conta. **Vazio, o nome nao aparece em lugar nenhum, e
+ * o grupo dele sai da tela**: nao ha o que configurar. O texto salvo fica, e volta a valer
+ * quando algum tipo tiver perguntas e a caixa.
+ */
+function tiposComNomeDaCaixa(draft: WidgetSettingsViewModel): TipoDoFormulario[] {
+  const marcado = tipoMarcado(draft)
+  const valem = draft.ShowsTypeField ? draft.Types : marcado ? [marcado] : []
+  return valem.filter(mostraNomeDaCaixa)
+}
+
+/**
+ * Para onde a busca pelo nome da caixa leva quando o grupo nao esta na tela: o que falta
+ * para ele aparecer. Ha tipo com perguntas e a caixa, e so o seletor desligado o esconde:
+ * o grupo Tipo daqui (ligar o seletor ou pre-marcar esse tipo). Nao ha nenhum: Tipos de
+ * relato, onde se liga a caixa num tipo com perguntas.
+ */
+function destinoDaCaixa(draft: WidgetSettingsViewModel): string {
+  return draft.Types.some(mostraNomeDaCaixa) ? 'form-texts#tipo-do-relato' : 'report-types#tipos'
+}
+
+/**
+ * **A previa mostra a parte do grupo aberto, ou diz por que nao.** O quadro so desenha o que o
+ * formulario tem: escondido o seletor, o titulo ou a pergunta do nome, nao ha o que contornar,
+ * e o grupo aberto ficava sem nada na previa, sem explicacao. Ai vai o porque (`fora`), com o
+ * que marcar para ver.
+ *
+ * A caixa depende do tipo mostrado: o nome dela so aparece no tipo com perguntas e a caixa, e
+ * o grupo so existe com um tipo assim (`tiposComNomeDaCaixa`). Com o pre-marcado sem os dois,
+ * **a previa troca para o primeiro que tem** (`tipo`) enquanto o grupo esta aberto, com o selo
+ * "Mostrando" (o pre-marcado do rascunho nao muda).
+ */
+function previaDoGrupo(
+  grupo: Grupo | null,
+  draft: WidgetSettingsViewModel,
+  perguntaONome: boolean,
+): { fora: MotivoForaDaPrevia | null; tipo: TipoDoFormulario | null } {
+  const nada = { fora: null, tipo: null }
+  const fora = (texto: MotivoForaDaPrevia['texto']) => ({ fora: { texto }, tipo: null })
+  switch (grupo) {
+    case 'type':
+      if (!draft.ShowsTypeField)
+        return fora(
+          'O seletor de tipo está desligado e não aparece no formulário: para ver, marque “Deixar a pessoa escolher o tipo do relato”.',
+        )
+      if (draft.Types.length === 0)
+        return fora(
+          <>
+            Sem nenhum tipo ativo, o seletor não aparece no formulário: crie um em{' '}
+            <Link to="../report-types" className="underline underline-offset-4">
+              Tipos de relato
+            </Link>
+            .
+          </>,
+        )
+      return nada
+    case 'title':
+      return draft.ReportTitleMode === 'Hidden'
+        ? fora(
+            'O título do relato está escondido e não aparece no formulário: para ver, escolha Opcional ou Obrigatório.',
+          )
+        : nada
+    case 'name':
+      return perguntaONome
+        ? nada
+        : fora(
+            'A pergunta do nome está desligada e não aparece no formulário: para ver, marque “Perguntar o nome de quem relata”.',
+          )
+    case 'box': {
+      const marcado = tipoMarcado(draft)
+      if (marcado && mostraNomeDaCaixa(marcado)) return nada
+      const outro = tiposComNomeDaCaixa(draft)[0]
+      return outro ? { fora: null, tipo: outro } : nada
+    }
+    default:
+      return nada
+  }
 }
 
 const TEMAS: Record<WidgetTheme, string> = {
@@ -151,14 +246,31 @@ export function FormTextsScreen() {
 
   /** O grupo aberto: e a parte dele que a previa realca. */
   const [aberto, setAberto] = useState<Grupo | null>(null)
-  const grupoRealcado = aberto
+  /** Com algum tipo de perguntas e a caixa, o grupo da Caixa existe. Ver `tiposComNomeDaCaixa`. */
+  const temCaixa = draft !== null && tiposComNomeDaCaixa(draft).length > 0
+  // A Caixa aberta que deixou de existir (o Descartar voltou o seletor escondido) nao realca
+  // nada: a parte dela nao esta no formulario.
+  const grupoRealcado = aberto === 'box' && !temCaixa ? null : aberto
   const realce = grupoRealcado ? PARTE_NA_PREVIA[grupoRealcado] : null
+  const previa =
+    draft && nome
+      ? previaDoGrupo(grupoRealcado, draft, nome.AsksForName)
+      : { fora: null, tipo: null }
+  /** O tipo que a previa mostra no lugar do pre-marcado, so com a Caixa aberta. */
+  const tipoNaPrevia = previa.tipo?.PublicId ?? null
 
-  // Um objeto novo so quando o rascunho muda: abrir outro grupo troca o realce,
-  // e nao deve mandar a configuracao inteira ao quadro de novo por nada.
+  // Um objeto novo so quando o rascunho muda (ou o tipo da Caixa): abrir outro grupo troca o
+  // realce, e nao deve mandar a configuracao inteira ao quadro de novo por nada.
   const naPrevia = useMemo(
-    () => (draft && nome ? { ...draft, AsksForName: nome.AsksForName } : null),
-    [draft, nome],
+    () =>
+      draft && nome
+        ? {
+            ...draft,
+            AsksForName: nome.AsksForName,
+            ...(tipoNaPrevia ? { DefaultReportType: tipoNaPrevia } : {}),
+          }
+        : null,
+    [draft, nome, tipoNaPrevia],
   )
 
   async function salvar() {
@@ -180,6 +292,17 @@ export function FormTextsScreen() {
 
   return (
     <div className="max-w-6xl">
+      {/* Sem a Caixa na tela, a busca pelo nome dela leva ao que a faz aparecer, e nao a uma
+          tela sem o campo: com um tipo de perguntas e a caixa que o seletor desligado esconde,
+          o grupo Tipo daqui; sem tipo nenhum assim, Tipos de relato, onde se liga a caixa. */}
+      {draft && !temCaixa && (
+        <MovedAnchors
+          moved={{
+            'nome-da-caixa': destinoDaCaixa(draft),
+            'caixa-depois-das-perguntas': destinoDaCaixa(draft),
+          }}
+        />
+      )}
       <SettingsHeader
         title="Textos e tema"
         description={
@@ -248,6 +371,8 @@ export function FormTextsScreen() {
               startOpen
               highlight={realce}
               hint="A parte que você está mudando aparece contornada."
+              fora={previa.fora}
+              note={previa.tipo ? `Mostrando: ${previa.tipo.Name}` : undefined}
             />
           }
         >
@@ -288,17 +413,21 @@ export function FormTextsScreen() {
             <TitleFields draft={draft} change={ferramenta.change} />
           </SettingsGroup>
 
-          <SettingsGroup
-            name={ACORDEAO}
-            id="caixa-depois-das-perguntas"
-            title="Caixa depois das perguntas"
-            value={`“${draft.MoreDetailsLabel.trim()}”`}
-            changes={changedFromDefaults(draft, DEFAULT_WIDGET_SETTINGS, GRUPOS.box)}
-            onReset={() => ferramenta.change(defaultsOf(DEFAULT_WIDGET_SETTINGS, GRUPOS.box))}
-            {...acompanhar('box')}
-          >
-            <BoxFields draft={draft} change={ferramenta.change} />
-          </SettingsGroup>
+          {/* Marcar o seletor ou trocar o pre-marcado faz a Caixa aparecer ou sumir: ela
+              abre e fecha a vaga, sem pulo nos grupos de baixo. */}
+          <Desdobra aberto={temCaixa}>
+            <SettingsGroup
+              name={ACORDEAO}
+              id="caixa-depois-das-perguntas"
+              title="Caixa depois das perguntas"
+              value={`“${draft.MoreDetailsLabel.trim()}”`}
+              changes={changedFromDefaults(draft, DEFAULT_WIDGET_SETTINGS, GRUPOS.box)}
+              onReset={() => ferramenta.change(defaultsOf(DEFAULT_WIDGET_SETTINGS, GRUPOS.box))}
+              {...acompanhar('box')}
+            >
+              <BoxFields draft={draft} change={ferramenta.change} />
+            </SettingsGroup>
+          </Desdobra>
 
           <SettingsGroup
             name={ACORDEAO}
@@ -566,11 +695,14 @@ function TitleFields({ draft, change }: { draft: WidgetSettingsViewModel; change
 
 /**
  * A caixa depois das perguntas: o nome dela. **A dica diz em que tipos ele aparece**,
- * pelos tipos de agora — so no tipo com perguntas e a caixa juntos; no tipo so com a
- * caixa, o texto cinza dentro dela ja e a pergunta, e nome nenhum aparece.
+ * pelos tipos de agora: so no tipo com perguntas e a caixa juntos; no tipo so com a
+ * caixa, o texto cinza dentro dela ja e a pergunta, e nome nenhum aparece. Com o seletor
+ * escondido, so o pre-marcado conta, porque e o unico tipo do formulario.
+ *
+ * So existe com algum tipo assim: sem nenhum, o grupo inteiro sai da tela (`temCaixa`).
  */
 function BoxFields({ draft, change }: { draft: WidgetSettingsViewModel; change: Change }) {
-  const comNome = draft.Types.filter((tipo) => tipo.Questions.length > 0 && tipo.ShowsTextBox)
+  const comNome = tiposComNomeDaCaixa(draft)
 
   return (
     <div>
@@ -581,20 +713,10 @@ function BoxFields({ draft, change }: { draft: WidgetSettingsViewModel; change: 
         onChange={(MoreDetailsLabel) => change({ MoreDetailsLabel })}
         maxLength={WIDGET_TEXT_LIMITS.MoreDetailsLabel}
       />
+      {/* Vazia so enquanto o grupo fecha a vaga: ai a frase sai sem a lista. */}
       <Hint>
-        Em cima da caixa de texto livre, só nos tipos que têm perguntas e também a caixa.{' '}
-        {comNome.length > 0 ? (
-          `Hoje aparece em: ${comNome.map((tipo) => tipo.Name).join(', ')}.`
-        ) : (
-          <>
-            Hoje nenhum tipo tem os dois, e o nome não aparece. Para usar, ligue a caixa num tipo
-            com perguntas, em{' '}
-            <Link to="../report-types" className="text-fg underline underline-offset-4">
-              Tipos de relato
-            </Link>
-            .
-          </>
-        )}
+        Em cima da caixa de texto livre, nos tipos com perguntas e a caixa
+        {comNome.length > 0 ? ` (hoje: ${comNome.map((tipo) => tipo.Name).join(', ')})` : ''}.
       </Hint>
     </div>
   )

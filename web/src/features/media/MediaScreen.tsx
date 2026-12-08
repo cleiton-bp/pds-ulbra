@@ -6,9 +6,17 @@ import {
   type PublicMediaSettingsViewModel,
   UPLOADABLE_MEDIA_KINDS,
 } from '@/contracts'
-import { describeError, projectMediaSettingsService, projectWidgetSettingsService } from '@/data'
+import {
+  describeError,
+  projectCycleSettingsService,
+  projectMediaSettingsService,
+  projectWidgetSettingsService,
+} from '@/data'
 import { Button } from '@/shared/components/Button'
+import { Desdobra } from '@/shared/components/Desdobra'
 import { EditorWithPreview } from '@/shared/components/EditorWithPreview'
+import type { MotivoForaDaPrevia } from '@/shared/components/ForaDaPrevia'
+import { MovedAnchors } from '@/shared/components/MovedAnchors'
 import {
   LARGURA_DA_PREVIA_DO_FORMULARIO,
   PreviewSection,
@@ -98,11 +106,24 @@ function formatosMarcados(arquivo: ShownKind): string[] {
   return arquivo.IsEnabled ? (arquivo.Formats ?? []) : []
 }
 
-/** O que mudou do padrao em Quando anexar: os dois lugares a mais, alem do relato. */
-function mudancasDoQuando(draft: MediaSettingsViewModel): string[] {
+/**
+ * Os lugares a mais de Quando anexar que existem neste projeto: responder so com o
+ * pedido de informacao ligado, e reabrir so com a reabertura, as duas em Encerramento.
+ * **O que nao existe nao aparece**, e a escolha guardada dele fica como esta: volta a
+ * valer quando a regra de la for ligada.
+ */
+interface LugaresDoQuando {
+  resposta: boolean
+  reabertura: boolean
+}
+
+/** O que mudou do padrao em Quando anexar: so os lugares que aparecem. */
+function mudancasDoQuando(draft: MediaSettingsViewModel, lugares: LugaresDoQuando): string[] {
   const mudou: string[] = []
-  if (draft.AllowsOnInfoRequest !== MEDIA_DEFAULTS.AllowsOnInfoRequest) mudou.push('Ao responder')
-  if (draft.AllowsOnReopen !== MEDIA_DEFAULTS.AllowsOnReopen) mudou.push('Ao reabrir')
+  if (lugares.resposta && draft.AllowsOnInfoRequest !== MEDIA_DEFAULTS.AllowsOnInfoRequest)
+    mudou.push('Ao responder')
+  if (lugares.reabertura && draft.AllowsOnReopen !== MEDIA_DEFAULTS.AllowsOnReopen)
+    mudou.push('Ao reabrir')
   return mudou
 }
 
@@ -129,12 +150,15 @@ function padraoDoBotao(draft: MediaSettingsViewModel): MediaSettingsViewModel {
   }
 }
 
-/** "Voltar ao padrão" de Quando anexar: os dois lugares a mais. */
-function padraoDoQuando(draft: MediaSettingsViewModel): MediaSettingsViewModel {
+/** "Voltar ao padrão" de Quando anexar: so os lugares que aparecem, nada escondido muda. */
+function padraoDoQuando(
+  draft: MediaSettingsViewModel,
+  lugares: LugaresDoQuando,
+): MediaSettingsViewModel {
   return {
     ...draft,
-    AllowsOnInfoRequest: MEDIA_DEFAULTS.AllowsOnInfoRequest,
-    AllowsOnReopen: MEDIA_DEFAULTS.AllowsOnReopen,
+    ...(lugares.resposta && { AllowsOnInfoRequest: MEDIA_DEFAULTS.AllowsOnInfoRequest }),
+    ...(lugares.reabertura && { AllowsOnReopen: MEDIA_DEFAULTS.AllowsOnReopen }),
   }
 }
 
@@ -163,15 +187,26 @@ function resumoDoBotao(
     : nomes.join(', ')
 }
 
-/** "No relato · ao responder · ao reabrir": o relato sempre, os outros se ligados. */
-function resumoDoQuando(draft: MediaSettingsViewModel): string {
+/** "No relato, ao responder, ao reabrir": o relato sempre, os outros se aparecem e ligados. */
+function resumoDoQuando(draft: MediaSettingsViewModel, lugares: LugaresDoQuando): string {
   return [
     'No relato',
-    draft.AllowsOnInfoRequest && 'ao responder',
-    draft.AllowsOnReopen && 'ao reabrir',
+    lugares.resposta && draft.AllowsOnInfoRequest && 'ao responder',
+    lugares.reabertura && draft.AllowsOnReopen && 'ao reabrir',
   ]
     .filter(Boolean)
     .join(', ')
+}
+
+/** A dica da previa com Quando anexar aberto: so fala dos lugares que aparecem. */
+function dicaDoQuando(lugares: LugaresDoQuando): string {
+  const onde =
+    lugares.resposta && lugares.reabertura
+      ? 'ao responder ou reabrir'
+      : lugares.resposta
+        ? 'ao responder'
+        : 'ao reabrir'
+  return `No formulário a área aparece contornada, e ${onde} ela fica na página de acompanhamento.`
 }
 
 /**
@@ -288,6 +323,24 @@ export function MediaScreen() {
       [project.PublicId],
     ),
   )
+
+  // As regras do Encerramento, para Quando anexar mostrar so o que existe: responder
+  // pede o pedido de informacao ligado, e reabrir pede a reabertura. **Falhando a
+  // leitura, os dois aparecem**, como antes: esconder por nao saber tiraria da tela
+  // uma escolha que pode estar valendo.
+  const { data: ciclo, failed: cicloFalhou } = useAsyncResource(
+    useCallback(
+      () => projectCycleSettingsService.getCycleSettings(project.PublicId),
+      [project.PublicId],
+    ),
+  )
+  const lugares: LugaresDoQuando | null = ciclo
+    ? { resposta: ciclo.InfoRequestEnabled, reabertura: ciclo.AllowsReopen }
+    : cicloFalhou
+      ? { resposta: true, reabertura: true }
+      : null
+  /** So com um lugar a mais ha o que escolher: o relato sozinho e fixo, e o grupo sai. */
+  const temQuando = lugares !== null && (lugares.resposta || lugares.reabertura)
 
   const [draft, setDraft] = useState<MediaSettingsViewModel | null>(null)
   const [published, setPublished] = useState<MediaSettingsViewModel | null>(null)
@@ -406,8 +459,39 @@ export function MediaScreen() {
 
   const realce = aberto !== null ? 'form-attachments' : null
 
+  // **Sem a area de anexar no formulario, a previa diz por que**, em vez de nao contornar
+  // nada: desligado o anexo, sem armazenamento ou sem nada aceito, o quadro nao a desenha.
+  const fora: MotivoForaDaPrevia | null = !draft
+    ? null
+    : noStorage
+      ? {
+          texto:
+            'Sem armazenamento configurado nesta instalação, a área de anexar não aparece no formulário.',
+        }
+      : !draft.IsEnabled
+        ? {
+            texto:
+              'O anexo está desligado e a área de anexar não aparece no formulário: para ver, ligue a chave ao lado do título.',
+          }
+        : semTipo
+          ? {
+              texto:
+                'Sem print nem tipo de arquivo marcado, a área de anexar não aparece no formulário.',
+            }
+          : null
+
   return (
     <div className="max-w-6xl">
+      {/* O lugar que nao aparece leva a regra que o faz aparecer: a busca por "anexar ao
+          reabrir" chega a reabertura em Encerramento, e nao a uma tela sem o campo. */}
+      {lugares && (
+        <MovedAnchors
+          moved={{
+            ...(!lugares.resposta && { 'anexo-na-resposta': 'cycle#pedir-informacao' }),
+            ...(!lugares.reabertura && { 'anexo-na-reabertura': 'cycle#reabrir' }),
+          }}
+        />
+      )}
       <SettingsHeader
         title="Anexos"
         description="O que quem relata pode anexar ao relato. O texto continua obrigatório: um print sozinho não diz o que está errado."
@@ -474,7 +558,12 @@ export function MediaScreen() {
                   dirty={dirty}
                   startOpen
                   highlight={realce}
-                  hint="A parte que você está mudando aparece contornada."
+                  hint={
+                    aberto === 'quando' && lugares
+                      ? dicaDoQuando(lugares)
+                      : 'A parte que você está mudando aparece contornada.'
+                  }
+                  fora={fora}
                 />
               ) : ferramentaFalhou ? (
                 <PreviewUnavailable onRetry={lerFerramenta} />
@@ -552,43 +641,55 @@ export function MediaScreen() {
               </SettingsGroup>
             )}
 
-            <SettingsGroup
-              name={ACORDEAO}
-              id={ID_DO_GRUPO.quando}
-              title="Quando anexar"
-              value={resumoDoQuando(draft)}
-              changes={mudancasDoQuando(draft)}
-              onReset={() => setDraft(padraoDoQuando(draft))}
-              {...acompanhar('quando')}
-            >
-              <Alcance ligado={draft.IsEnabled}>
-                {/* No toque cada linha ja tem 40 (`Opcao`), e o vao entre elas sai. */}
-                <div className="flex flex-col gap-2.5 pointer-coarse:gap-0">
-                  {/* O relato sempre aceita, enquanto o anexo estiver ligado: a caixa so
-                      mostra que ele conta, como os outros dois. */}
-                  <Opcao marcado desabilitado rotulo="No relato" />
-                  <Opcao
-                    id="anexo-na-resposta"
-                    marcado={draft.AllowsOnInfoRequest}
-                    rotulo="Ao responder o time"
-                    aoTrocar={(AllowsOnInfoRequest) => setDraft({ ...draft, AllowsOnInfoRequest })}
-                  />
-                  {/* Chave propria, e nao a da resposta: atender ao pedido do time e dizer
-                      que o problema voltou sao perguntas diferentes, e um projeto pode
-                      querer uma e nao a outra. */}
-                  <Opcao
-                    id="anexo-na-reabertura"
-                    marcado={draft.AllowsOnReopen}
-                    rotulo="Ao reabrir"
-                    aoTrocar={(AllowsOnReopen) => setDraft({ ...draft, AllowsOnReopen })}
-                  />
-                </div>
-                <Hint>
-                  Cada um é um envio separado, e vídeo não é mais aceito (os já recebidos continuam
-                  nos relatos).
-                </Hint>
-              </Alcance>
-            </SettingsGroup>
+            {/* Responder e reabrir vem do Encerramento, que pode chegar depois do resto: o
+                grupo abre a vaga dele, sem pulo. */}
+            <Desdobra aberto={temQuando}>
+              {lugares && (
+                <SettingsGroup
+                  name={ACORDEAO}
+                  id={ID_DO_GRUPO.quando}
+                  title="Quando anexar"
+                  value={resumoDoQuando(draft, lugares)}
+                  changes={mudancasDoQuando(draft, lugares)}
+                  onReset={() => setDraft(padraoDoQuando(draft, lugares))}
+                  {...acompanhar('quando')}
+                >
+                  <Alcance ligado={draft.IsEnabled}>
+                    {/* No toque cada linha ja tem 40 (`Opcao`), e o vao entre elas sai. */}
+                    <div className="flex flex-col gap-2.5 pointer-coarse:gap-0">
+                      {/* O relato sempre aceita, enquanto o anexo estiver ligado: a caixa so
+                        mostra que ele conta, como os outros. */}
+                      <Opcao marcado desabilitado rotulo="No relato" />
+                      {lugares.resposta && (
+                        <Opcao
+                          id="anexo-na-resposta"
+                          marcado={draft.AllowsOnInfoRequest}
+                          rotulo="Ao responder o time"
+                          aoTrocar={(AllowsOnInfoRequest) =>
+                            setDraft({ ...draft, AllowsOnInfoRequest })
+                          }
+                        />
+                      )}
+                      {/* Chave propria, e nao a da resposta: atender ao pedido do time e dizer
+                        que o problema voltou sao perguntas diferentes, e um projeto pode
+                        querer uma e nao a outra. */}
+                      {lugares.reabertura && (
+                        <Opcao
+                          id="anexo-na-reabertura"
+                          marcado={draft.AllowsOnReopen}
+                          rotulo="Ao reabrir"
+                          aoTrocar={(AllowsOnReopen) => setDraft({ ...draft, AllowsOnReopen })}
+                        />
+                      )}
+                    </div>
+                    <Hint>
+                      Cada um é um envio separado, e vídeo não é mais aceito (os já recebidos
+                      continuam nos relatos).
+                    </Hint>
+                  </Alcance>
+                </SettingsGroup>
+              )}
+            </Desdobra>
           </EditorWithPreview>
         </>
       )}

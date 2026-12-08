@@ -11,6 +11,7 @@ import { CARD_COLOR_NAMES, CardColorPicker } from '@/shared/components/CardChip'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 import { MiniCard, PriorityIcon } from '@/shared/components/cardFace'
 import { EditorWithPreview } from '@/shared/components/EditorWithPreview'
+import { ForaDaPrevia } from '@/shared/components/ForaDaPrevia'
 import { HowItWorks } from '@/shared/components/HowItWorks'
 import { LeaveGuard } from '@/shared/components/LeaveGuard'
 import { LiveBadge } from '@/shared/components/LiveBadge'
@@ -361,11 +362,19 @@ export function PrioritiesScreen() {
                   {sujo ? 'ainda não salvo' : 'como o time vê'}
                 </span>
               </header>
-              <p className="mb-3 text-detail text-fg-muted leading-relaxed">
-                {aberta !== null
-                  ? 'A prioridade aberta, como está escrita agora.'
-                  : 'A primeira da lista. Abra outra para ver a dela.'}
-              </p>
+              {prioridadeAberta && !prioridadeAberta.IsActive ? (
+                // Desativada, ela some da escolha: a previa diz isso, alem de mostra-la no card.
+                <ForaDaPrevia>
+                  Esta prioridade está desativada e só fica nos cards que já a têm, sem aparecer
+                  para escolher.
+                </ForaDaPrevia>
+              ) : (
+                <p className="mb-3 text-detail text-fg-muted leading-relaxed">
+                  {aberta !== null
+                    ? 'A prioridade aberta, como está escrita agora.'
+                    : 'A primeira da lista. Abra outra para ver a dela.'}
+                </p>
+              )}
               <div className="rounded-lg border border-border bg-surface-sunken p-4">
                 <MiniCard
                   className="mx-auto max-w-64"

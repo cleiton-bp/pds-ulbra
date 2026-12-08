@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MediaSettingsViewModel, ProjectViewModel } from '@/contracts'
+import type { CycleSettingsViewModel, MediaSettingsViewModel, ProjectViewModel } from '@/contracts'
 import { MediaScreen } from '@/features/media/MediaScreen'
+import { CYCLE_DEFAULTS } from '@/shared/lib/factoryDefaults'
 
 /**
  * O QUE ESTES TESTES TRAVAM, E POR QUE.
@@ -40,6 +41,7 @@ import { MediaScreen } from '@/features/media/MediaScreen'
 const dublê = vi.hoisted(() => ({
   ler: vi.fn<() => Promise<MediaSettingsViewModel>>(),
   salvar: vi.fn(),
+  lerCiclo: vi.fn<() => Promise<CycleSettingsViewModel>>(),
 }))
 
 vi.mock('@/data', async (importOriginal) => {
@@ -50,6 +52,12 @@ vi.mock('@/data', async (importOriginal) => {
     projectMediaSettingsService: {
       getMediaSettings: dublê.ler,
       saveMediaSettings: dublê.salvar,
+    },
+    // Quando anexar le o Encerramento: responder pede o pedido de informacao, e reabrir
+    // pede a reabertura.
+    projectCycleSettingsService: {
+      getCycleSettings: dublê.lerCiclo,
+      saveCycleSettings: vi.fn(),
     },
   }
 })
@@ -117,19 +125,23 @@ function semArmazenamento(salvo: MediaSettingsViewModel): MediaSettingsViewModel
   return { ...salvo, IsStorageAvailable: false, IsEnabled: false }
 }
 
-function montar() {
+function montar(entrada = '/p/media') {
   const router = createMemoryRouter(
     [
       {
-        path: '/',
+        path: '/p',
         element: <Outlet context={{ project: projeto }} />,
-        children: [{ index: true, element: <MediaScreen /> }],
+        children: [
+          { path: 'media', element: <MediaScreen /> },
+          { path: 'cycle', element: <p>Tela do Encerramento</p> },
+        ],
       },
     ],
-    { initialEntries: ['/'] },
+    { initialEntries: [entrada] },
   )
 
   render(<RouterProvider router={router} />)
+  return router
 }
 
 const carregada = () => screen.findByRole('checkbox', { name: 'Aceitar anexos' })
@@ -163,6 +175,7 @@ describe('MediaScreen', () => {
   beforeEach(() => {
     for (const mock of Object.values(dublê)) mock.mockReset()
     dublê.ler.mockResolvedValue(padrao())
+    dublê.lerCiclo.mockResolvedValue(CYCLE_DEFAULTS)
   })
 
   it('desenha o padrão como configuração corrente, e não como ausência dela', async () => {
@@ -485,6 +498,92 @@ describe('MediaScreen', () => {
       grupo(id).getAttribute('name'),
     )
     expect(new Set(nomes)).toEqual(new Set(['anexos']))
+  })
+
+  describe('Quando anexar, pelo Encerramento', () => {
+    const responder = () => screen.queryByRole('checkbox', { name: 'Ao responder o time' })
+    const reabrirSeHouver = () => screen.queryByRole('checkbox', { name: 'Ao reabrir' })
+
+    it('responder só aparece com o pedido de informação, e reabrir só com a reabertura', async () => {
+      dublê.lerCiclo.mockResolvedValue({ ...CYCLE_DEFAULTS, InfoRequestEnabled: false })
+      montar()
+      await carregada()
+
+      expect(responder()).toBeNull()
+      expect(reabrirSeHouver()).toBeTruthy()
+      expect(resumoDo('quando-anexar')).toContain('No relato, ao reabrir')
+      cleanup()
+
+      dublê.lerCiclo.mockResolvedValue({ ...CYCLE_DEFAULTS, AllowsReopen: false })
+      montar()
+      await carregada()
+      expect(responder()).toBeTruthy()
+      expect(reabrirSeHouver()).toBeNull()
+      expect(resumoDo('quando-anexar')).toContain('No relato, ao responder')
+    })
+
+    it('sem nenhum dos dois, o grupo sai: o relato sozinho não tem o que escolher', async () => {
+      dublê.lerCiclo.mockResolvedValue({
+        ...CYCLE_DEFAULTS,
+        InfoRequestEnabled: false,
+        AllowsReopen: false,
+      })
+      montar()
+      await carregada()
+
+      expect(document.getElementById('quando-anexar')).toBeNull()
+      expect(screen.queryByText('No relato')).toBeNull()
+    })
+
+    it('o escondido não conta como mudança, o padrão não mexe nele, e vai como está salvo', async () => {
+      ecoarAoSalvar()
+      dublê.ler.mockResolvedValue(padrao({ AllowsOnInfoRequest: false, AllowsOnReopen: false }))
+      dublê.lerCiclo.mockResolvedValue({ ...CYCLE_DEFAULTS, InfoRequestEnabled: false })
+      montar()
+      await carregada()
+
+      expect(resumoDo('quando-anexar')).toContain('Mudou: Ao reabrir')
+      expect(resumoDo('quando-anexar')).not.toContain('Ao responder')
+
+      const secao = grupo('quando-anexar').closest('section') as HTMLElement
+      fireEvent.click(within(secao).getByRole('button', { name: 'Voltar ao padrão' }))
+      expect(reabrir().checked).toBe(true)
+
+      fireEvent.click(publicar())
+      await waitFor(() => expect(dublê.salvar).toHaveBeenCalledTimes(1))
+      expect(enviado().AllowsOnReopen).toBe(true)
+      // Volta a valer quando o pedido de informacao for ligado, como estava.
+      expect(enviado().AllowsOnInfoRequest).toBe(false)
+    })
+
+    it('sem o lugar na tela, a busca leva à regra que o faz aparecer, no Encerramento', async () => {
+      dublê.lerCiclo.mockResolvedValue({ ...CYCLE_DEFAULTS, AllowsReopen: false })
+      const router = montar('/p/media#anexo-na-reabertura')
+      expect(await screen.findByText('Tela do Encerramento')).toBeTruthy()
+      expect(router.state.location.pathname).toBe('/p/cycle')
+      expect(router.state.location.hash).toBe('#reabrir')
+      cleanup()
+
+      dublê.lerCiclo.mockResolvedValue({ ...CYCLE_DEFAULTS, InfoRequestEnabled: false })
+      const outro = montar('/p/media#anexo-na-resposta')
+      expect(await screen.findByText('Tela do Encerramento')).toBeTruthy()
+      expect(outro.state.location.hash).toBe('#pedir-informacao')
+      cleanup()
+
+      // Com o lugar na tela, a busca fica em Anexos.
+      const aqui = montar('/p/media#anexo-na-reabertura')
+      await carregada()
+      expect(aqui.state.location.pathname).toBe('/p/media')
+    })
+
+    it('falhando a leitura do Encerramento, os dois aparecem, como antes', async () => {
+      dublê.lerCiclo.mockRejectedValue(new Error('fora do ar'))
+      montar()
+      await carregada()
+
+      await waitFor(() => expect(responder()).toBeTruthy())
+      expect(reabrirSeHouver()).toBeTruthy()
+    })
   })
 
   describe('os tipos do botão de anexar', () => {

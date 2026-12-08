@@ -44,8 +44,8 @@ const CSHARP_CICLO = fileURLToPath(
   ),
 )
 
-/** Os campos do ciclo que a ferramenta le. Um hoje; a lista diz qual. */
-const DO_CICLO = ['AcceptsQuestionsDefault'] as const
+/** Os campos do ciclo que a ferramenta le: a lista diz quais. */
+const DO_CICLO = ['AcceptsQuestionsDefault', 'InfoRequestEnabled'] as const
 
 /**
  * **O terceiro arquivo.** `IdentityMode` decide se a ferramenta guarda um codigo e
@@ -152,7 +152,7 @@ describe('os padroes da ferramenta, dos dois lados', () => {
   const doCiclo = parseDefaults(readFileSync(CSHARP_CICLO, 'utf8'))
   const daIdentidade = parseDefaults(readFileSync(CSHARP_IDENTIDADE, 'utf8'))
 
-  // Do arquivo do ciclo entra **so** o que a ferramenta le. As outras doze regras
+  // Do arquivo do ciclo entra **so** o que a ferramenta le. As outras regras
   // de la nao aparecem no quadro, e arrasta-las para ca faria este teste cobrar do
   // TypeScript campos que ele nao tem por que conhecer.
   const csharp: Record<string, unknown> = { ...daFerramenta }

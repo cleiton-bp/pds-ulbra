@@ -294,6 +294,7 @@ public partial class ProjectWidgetSettingsService : IProjectWidgetSettingsServic
             preMarcado?.PublicId,
             settings?.ReportTitleMode ?? WidgetSettingsDefaults.ReportTitleMode,
             cycle?.AcceptsQuestionsDefault ?? CycleSettingsDefaults.AcceptsQuestionsDefault,
+            cycle?.InfoRequestEnabled ?? CycleSettingsDefaults.InfoRequestEnabled,
             identity?.Mode ?? IdentitySettingsDefaults.Mode,
             identity?.Visibility ?? IdentitySettingsDefaults.Visibility,
             identity?.AsksForName ?? IdentitySettingsDefaults.AsksForName,

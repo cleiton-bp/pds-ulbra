@@ -82,10 +82,11 @@ public class CreateReportDto
     /// Quem escreveu aceita responder duvidas da equipe sobre este relato.
     ///
     /// <para><b>Ausente nao e "nao".</b> Quando o campo nao vem, vale o padrao que
-    /// o projeto configurou — e nao o mais restritivo. A ferramenta sempre manda o
-    /// que a pessoa marcou; quem omite e uma versao antiga dela, ou alguem falando
-    /// direto com a rota, e nesses casos o certo e seguir a configuracao do
-    /// projeto em vez de silenciar o relato.</para>
+    /// o projeto configurou — e nao o mais restritivo. A ferramenta manda o que a
+    /// pessoa marcou, e nulo quando nem mostra a caixa (o pedido de informacao esta
+    /// desligado, e a resposta nao serviria a nada); quem omite e uma versao antiga
+    /// dela, ou alguem falando direto com a rota, e nesses casos o certo e seguir a
+    /// configuracao do projeto em vez de silenciar o relato.</para>
     /// </summary>
     /// <example>true</example>
     public bool? AcceptsQuestions { get; set; }

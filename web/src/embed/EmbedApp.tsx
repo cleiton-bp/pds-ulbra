@@ -185,6 +185,10 @@ export function EmbedApp({
   // um defeito as pressas pode nao querer virar parte da investigacao — e prometer
   // resposta a quem nao vai responder deixa o relato pendurado esperando.
   const [acceptsQuestions, setAcceptsQuestions] = useState(settings.AcceptsQuestionsDefault)
+  // **A caixa so aparece com o pedido de informacao ligado.** A resposta dela so serve a
+  // ele, e perguntar o que nao vai ser usado faria a pessoa decidir por nada. A API de
+  // antes do campo nao o manda: ausente, a caixa aparece, como sempre apareceu.
+  const perguntaDuvidas = settings.InfoRequestEnabled !== false
   const [sending, setSending] = useState(false)
   // A entrada pediu o desafio invisivel e o quadro esta resolvendo: o botao diz
   // "Conferindo…" em vez de "Enviando…", e nada mais muda na tela.
@@ -530,7 +534,9 @@ export function EmbedApp({
         // de pagina sem recarregar desde o `init`.
         Route: host?.route !== undefined ? host.route : config.route,
         Origin: config.origin,
-        AcceptsQuestions: acceptsQuestions,
+        // Sem a caixa, ninguem perguntou: vai nulo, e a API aplica o padrao do projeto,
+        // como ja faz com quem nao manda.
+        AcceptsQuestions: perguntaDuvidas ? acceptsQuestions : null,
         // Só vai quando o projeto pergunta: num projeto que não pergunta, mandar
         // nome gravaria dado pessoal que a configuração diz não coletar.
         ReporterName:
@@ -1326,15 +1332,17 @@ export function EmbedApp({
         quem le esta pensando no proprio problema, nao no fluxo de trabalho de
         quem vai atender.
       */}
-      <label className="flex cursor-pointer items-start gap-2 text-detail text-fg-muted pointer-coarse:-my-2.5 pointer-coarse:py-2.5">
-        <input
-          type="checkbox"
-          checked={acceptsQuestions}
-          onChange={(event) => setAcceptsQuestions(event.target.checked)}
-          className="mt-0.5 size-3.5 flex-none accent-[var(--widget-accent)]"
-        />
-        <span>Pode me perguntar algo sobre isto, se precisarem</span>
-      </label>
+      {perguntaDuvidas && (
+        <label className="flex cursor-pointer items-start gap-2 text-detail text-fg-muted pointer-coarse:-my-2.5 pointer-coarse:py-2.5">
+          <input
+            type="checkbox"
+            checked={acceptsQuestions}
+            onChange={(event) => setAcceptsQuestions(event.target.checked)}
+            className="mt-0.5 size-3.5 flex-none accent-[var(--widget-accent)]"
+          />
+          <span>Pode me perguntar algo sobre isto, se precisarem</span>
+        </label>
+      )}
 
       {settings.AsksForName && (
         <div

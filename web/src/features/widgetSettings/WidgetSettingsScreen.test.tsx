@@ -299,6 +299,21 @@ describe('WidgetSettingsScreen', () => {
     expect(aparelho('Computador')).toBe('true')
     // O grupo diz onde ver o efeito.
     expect(screen.getByText('Escolha Celular na prévia para ver como fica.')).toBeTruthy()
+
+    // A previa diz que no computador nada muda, e leva ao celular so quando a pessoa pede.
+    expect(screen.getByText(/No computador nada muda/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver no celular' }))
+    expect(aparelho('Celular')).toBe('true')
+    expect(screen.queryByText(/No computador nada muda/)).toBeNull()
+  })
+
+  it('as páginas escondidas não aparecem numa página de exemplo, e a prévia diz isso', async () => {
+    montar()
+    await esperarCampoBotao()
+    expect(screen.queryByText(/as páginas escondidas só valem no seu sistema/)).toBeNull()
+
+    grupo('paginas').open = true
+    expect(await screen.findByText(/as páginas escondidas só valem no seu sistema/)).toBeTruthy()
   })
 
   it('o aparelho e uma aba: as setas trocam, e nada se grava', async () => {

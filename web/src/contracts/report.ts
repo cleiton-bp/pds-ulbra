@@ -62,8 +62,11 @@ export interface CreateReportRequest {
    * nao querer virar parte da investigacao, e prometer resposta a quem nao vai
    * responder deixa o relato pendurado esperando. O projeto so escolhe como a
    * caixa vem marcada.
+   *
+   * **Nulo quando o formulario nao perguntou**, com o pedido de informacao desligado:
+   * a API aplica o padrao do projeto, como faz com quem nao manda.
    */
-  AcceptsQuestions: boolean
+  AcceptsQuestions: boolean | null
   /** O que veio junto sem ninguem digitar: navegador, tamanho da tela. */
   Context: Record<string, string> | null
   /**

@@ -27,7 +27,8 @@ import { actAsPreviewFrame, lastPreview } from '@/test/previewFrame'
  *   e a ferramenta nao e gravada se so ele mudou.
  * - **Os grupos seguem a ordem do formulario** (Topo, Tipo, Título do relato, Caixa,
  *   Nome, Enviar), cada um dizendo, fechado, o que esta escolhido e o que mudou — e sem
- *   o "Mais opções" de antes.
+ *   o "Mais opções" de antes. **A Caixa so existe com um tipo de perguntas e a caixa**:
+ *   sem nenhum, o grupo sai, e a busca pelo nome dela leva a Tipos de relato.
  * - **"Voltar ao padrão" de um grupo volta so os campos dele, no rascunho certo**: o do
  *   nome mexe em Quem relata e na ferramenta; os outros, so na ferramenta.
  * - **A previa recebe o rascunho**, com a pergunta do nome junto, e **contorna a parte
@@ -91,18 +92,38 @@ function ProjetoDaRota() {
   return <Outlet context={{ project: projeto(publicId) }} />
 }
 
-function montar() {
+function montar(entrada = '/p/p-1/form-texts') {
   const router = createMemoryRouter(
     [
       {
         path: '/p/:publicId',
         element: <ProjetoDaRota />,
-        children: [{ path: 'form-texts', element: <FormTextsScreen /> }],
+        children: [
+          { path: 'form-texts', element: <FormTextsScreen /> },
+          { path: 'report-types', element: <p>Tela de tipos</p> },
+        ],
       },
     ],
-    { initialEntries: ['/p/p-1/form-texts'] },
+    { initialEntries: [entrada] },
   )
   render(<RouterProvider router={router} />)
+  return router
+}
+
+/** Um tipo com perguntas e a caixa: e so com ele que o nome da caixa aparece. */
+const PEDIDO = {
+  PublicId: 't-pedido',
+  Name: 'Pedido',
+  Icon: 'Other' as const,
+  Questions: ['Qual tela?'],
+  ShowsTextBox: true,
+  TextBoxPrompt: null,
+}
+
+/** Os tipos de fabrica, com o Pedido no fim: o Defeito continua pre-marcado. */
+const COM_CAIXA: WidgetSettingsViewModel = {
+  ...DEFAULT_WIDGET_SETTINGS,
+  Types: [...DEFAULT_WIDGET_SETTINGS.Types, PEDIDO],
 }
 
 const titulo = () => screen.findByRole('textbox', { name: 'Título do formulário' })
@@ -142,12 +163,9 @@ describe('FormTextsScreen', () => {
   })
 
   it('publicar relê e manda o registro inteiro, com o botão salvo em outra tela como está agora', async () => {
-    const agora = {
-      ...DEFAULT_WIDGET_SETTINGS,
-      LauncherLabel: 'Ajuda',
-      LauncherIcon: 'Chat' as const,
-    }
-    dublê.ler.mockResolvedValueOnce(DEFAULT_WIDGET_SETTINGS).mockResolvedValue(agora)
+    // Um tipo com perguntas e a caixa: sem ele, o grupo da Caixa nem aparece.
+    const agora = { ...COM_CAIXA, LauncherLabel: 'Ajuda', LauncherIcon: 'Chat' as const }
+    dublê.ler.mockResolvedValueOnce(COM_CAIXA).mockResolvedValue(agora)
 
     montar()
     fireEvent.change(await titulo(), { target: { value: 'Conte para a gente' } })
@@ -209,6 +227,7 @@ describe('FormTextsScreen', () => {
   })
 
   it('os grupos seguem a ordem do formulário, cada um nomeado pela seção', async () => {
+    dublê.ler.mockResolvedValue(COM_CAIXA)
     montar()
     await titulo()
 
@@ -226,6 +245,7 @@ describe('FormTextsScreen', () => {
   })
 
   it('cada grupo diz, fechado, o que está escolhido, e o que mudou', async () => {
+    dublê.ler.mockResolvedValue(COM_CAIXA)
     montar()
     await titulo()
 
@@ -319,6 +339,7 @@ describe('FormTextsScreen', () => {
   })
 
   it('toda âncora antiga continua na tela, dentro do grupo certo', async () => {
+    dublê.ler.mockResolvedValue(COM_CAIXA)
     montar()
     await titulo()
 
@@ -340,6 +361,8 @@ describe('FormTextsScreen', () => {
       'botao-enviar': 'enviar-o-relato',
     }
     for (const [ancora, id] of Object.entries(dentroDe)) {
+      // O grupo tem de existir: sem ele, os dois lados viravam `undefined` e passavam.
+      expect(grupo(id), id).toBeTruthy()
       expect(document.getElementById(ancora)?.closest('details'), ancora).toBe(grupo(id))
     }
   })
@@ -367,31 +390,94 @@ describe('FormTextsScreen', () => {
     await waitFor(() => expect(lastPreview(lidas)?.highlight).toBeNull())
   })
 
-  it('a dica da caixa diz em que tipos o nome dela aparece', async () => {
+  it('a Caixa só aparece com um tipo de perguntas e a caixa, e a dica diz quais', async () => {
+    const campo = () =>
+      screen.queryByRole('textbox', { name: 'Nome da caixa depois das perguntas' })
     montar()
     await titulo()
-    // Os tipos de fabrica: nenhum tem perguntas e a caixa juntos.
-    expect(secao('caixa-depois-das-perguntas').textContent).toContain(
-      'Hoje nenhum tipo tem os dois',
-    )
+    // Os tipos de fabrica: nenhum tem perguntas e a caixa juntos, e nao ha o que configurar.
+    expect(document.getElementById('caixa-depois-das-perguntas')).toBeNull()
+    expect(campo()).toBeNull()
     cleanup()
 
+    dublê.ler.mockResolvedValue(COM_CAIXA)
+    montar()
+    await titulo()
+    expect(secao('caixa-depois-das-perguntas').textContent).toContain('(hoje: Pedido)')
+    expect(campo()).toBeTruthy()
+
+    // Sem o seletor, so o pre-marcado existe: o Defeito nao tem os dois, e o grupo sai.
+    fireEvent.click(screen.getByRole('checkbox', { name: /escolher o tipo/ }))
+    expect(document.getElementById('caixa-depois-das-perguntas')).toBeNull()
+    expect(campo()).toBeNull()
+  })
+
+  it('sem a Caixa na tela, a busca pelo nome dela leva a Tipos de relato', async () => {
+    const router = montar('/p/p-1/form-texts#nome-da-caixa')
+    expect(await screen.findByText('Tela de tipos')).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/p/p-1/report-types')
+    expect(router.state.location.hash).toBe('#tipos')
+    cleanup()
+
+    // Com um tipo de perguntas e a caixa que so o seletor desligado esconde, o que falta e
+    // daqui mesmo: a busca leva ao grupo Tipo.
+    dublê.ler.mockResolvedValue({ ...COM_CAIXA, ShowsTypeField: false })
+    const seletor = montar('/p/p-1/form-texts#nome-da-caixa')
+    await titulo()
+    await waitFor(() => expect(seletor.state.location.hash).toBe('#tipo-do-relato'))
+    expect(seletor.state.location.pathname).toBe('/p/p-1/form-texts')
+    cleanup()
+
+    // Com a Caixa, a busca fica aqui e chega ao campo.
+    dublê.ler.mockResolvedValue(COM_CAIXA)
+    const aqui = montar('/p/p-1/form-texts#nome-da-caixa')
+    await titulo()
+    expect(aqui.state.location.pathname).toBe('/p/p-1/form-texts')
+    expect(aqui.state.location.hash).toBe('#nome-da-caixa')
+    expect(document.getElementById('nome-da-caixa')).toBeTruthy()
+  })
+
+  it('com a parte do grupo escondida, a prévia diz por que e o que marcar para ver', async () => {
+    montar()
+    await titulo()
+    expect(screen.queryByText(/A pergunta do nome está desligada/)).toBeNull()
+
+    grupo('nome-de-quem-relata').open = true
+    expect(await screen.findByText(/A pergunta do nome está desligada/)).toBeTruthy()
+
+    // Marcou o que o aviso pede: a parte existe, e o aviso sai.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Perguntar o nome de quem relata' }))
+    await waitFor(() => expect(screen.queryByText(/A pergunta do nome está desligada/)).toBeNull())
+  })
+
+  it('a Caixa mostra na prévia um tipo com perguntas e a caixa, e volta ao fechar', async () => {
+    const tipo = (PublicId: string, Name: string, comOsDois: boolean) => ({
+      PublicId,
+      Name,
+      Icon: 'Other' as const,
+      Questions: comOsDois ? ['Qual tela?'] : [],
+      ShowsTextBox: comOsDois,
+      TextBoxPrompt: null,
+    })
     dublê.ler.mockResolvedValue({
       ...DEFAULT_WIDGET_SETTINGS,
-      Types: [
-        {
-          PublicId: 't-1',
-          Name: 'Pedido',
-          Icon: 'Other',
-          Questions: ['Qual tela?'],
-          ShowsTextBox: true,
-          TextBoxPrompt: null,
-        },
-      ],
+      ShowsTypeField: true,
+      DefaultReportType: null,
+      Types: [tipo('t-1', 'Elogio', false), tipo('t-2', 'Pedido', true)],
     })
     montar()
     await titulo()
-    expect(secao('caixa-depois-das-perguntas').textContent).toContain('Hoje aparece em: Pedido.')
+    const lidas = actAsPreviewFrame()
+
+    grupo('caixa-depois-das-perguntas').open = true
+    await waitFor(() => expect(lastPreview(lidas)?.settings.DefaultReportType).toBe('t-2'))
+    expect(screen.getByText('Mostrando: Pedido')).toBeTruthy()
+    expect(lastPreview(lidas)?.highlight).toBe('form-box')
+
+    // O pre-marcado do rascunho nao mudou: fechar devolve a previa ao primeiro da lista.
+    grupo('caixa-depois-das-perguntas').open = false
+    await waitFor(() => expect(lastPreview(lidas)?.settings.DefaultReportType).toBeNull())
+    expect(screen.queryByText('Mostrando: Pedido')).toBeNull()
   })
 
   it('a prévia recebe o rascunho, com a pergunta do nome', async () => {

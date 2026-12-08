@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext } from 'react'
 import type { PublicMediaSettingsViewModel, WidgetSettingsViewModel } from '@/contracts'
 import { Button } from '@/shared/components/Button'
+import { ForaDaPrevia, type MotivoForaDaPrevia } from '@/shared/components/ForaDaPrevia'
 import {
   type PreviewDevice,
   type PreviewHighlight,
@@ -50,6 +51,7 @@ export function PreviewSection({
   note,
   highlight,
   startOpen,
+  fora,
 }: {
   id?: string
   settings: WidgetSettingsViewModel
@@ -73,16 +75,22 @@ export function PreviewSection({
   highlight?: PreviewHighlight | null
   /** Abre o formulario ao carregar. Ver `WidgetPreview`. */
   startOpen?: boolean
+  /**
+   * A parte do grupo aberto nao aparece na previa agora: o porque, no lugar da frase do que
+   * olhar (`ForaDaPrevia`). Sem isto, o grupo aberto nao contornava nada, sem explicacao.
+   */
+  fora?: MotivoForaDaPrevia | null
 }) {
   const naFolha = useContext(PreviaNaFolha)
   const naAltura = useContext(PreviaNaAltura)
   const estado = dirty ? 'ainda não publicado' : 'igual ao seu sistema'
+  const aviso = fora ? <ForaDaPrevia acao={fora.acao}>{fora.texto}</ForaDaPrevia> : null
 
   if (naFolha)
     return (
       <section id={id} aria-label="Prévia" className="flex flex-1 flex-col">
         <p className="mb-1 font-medium text-caption text-fg-muted">{estado}</p>
-        <p className="mb-4 text-detail text-fg-muted leading-relaxed">{hint}</p>
+        {aviso ?? <p className="mb-4 text-detail text-fg-muted leading-relaxed">{hint}</p>}
         <WidgetPreview
           settings={settings}
           media={media}
@@ -122,7 +130,8 @@ export function PreviewSection({
             <span className="text-caption text-fg-muted">{estado}</span>
           </header>
         }
-        dica={hint}
+        dica={aviso ? undefined : hint}
+        aviso={aviso}
       />
     </section>
   )
