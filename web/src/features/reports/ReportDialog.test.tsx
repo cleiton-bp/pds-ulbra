@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,11 +20,11 @@ import { escolherNoSelect, instalarRemendosDoRadix } from '@/test/radixNoJsdom'
  * O QUE ESTES TESTES TRAVAM: o relato aberto — as saidas, o que quem relatou ve, e o
  * que se escreve nele.
  *
- * - **"Encerrar relato…" e "Pedir informacao" em qualquer coluna**, lado a lado.
- *   Encerrar fora da coluna que encerra move para ela, pelo dialogo do motivo; ja nela,
- *   ou sem coluna que encerra, encerra sem mover. A pergunta do pedido aparece na hora,
- *   na caixa de quem relatou e em "Pergunta: …"; o pedido que falha fica com o texto.
- *   Arquivado ou ja encerrado, nao ha o que oferecer.
+ * - **"Encerrar relato…" em qualquer coluna, e o "Perguntar" na conversa com quem
+ *   relatou.** Encerrar fora da coluna que encerra move para ela, pelo dialogo do motivo;
+ *   ja nela, ou sem coluna que encerra, encerra sem mover. A pergunta passa pela espera
+ *   do "Desfazer" e aparece na hora, na conversa e em "Pergunta: …"; a recusada volta ao
+ *   campo, com o motivo. Arquivado ou ja encerrado, nao ha o que oferecer.
  * - **Tirar da coluna que encerra pergunta antes** de reabrir o encerramento que quem
  *   relatou ainda nao confirmou — "Cancelar" nao move nada.
  * - **O que quem relatou ve** fica junto do controle que move: o encerramento, a
@@ -212,6 +212,19 @@ async function detalheNaTela() {
   await screen.findByRole('button', { name: 'Encerrar relato…' })
 }
 
+/** A conversa com quem relatou: a aba dela, e o campo. */
+function caixaDeFora() {
+  fireEvent.click(screen.getByRole('tab', { name: /Para quem relatou/ }))
+  return screen.getByRole('textbox', { name: 'Para quem relatou' }) as HTMLTextAreaElement
+}
+
+/** O relogio (falso) anda, e as promessas que ele soltou terminam. */
+async function passar(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
+}
+
 /** Uma tecla no elemento em foco — o caminho do Esc de verdade ate o dialogo. */
 function teclar(key: string, alvo: Element = document.activeElement ?? document.body) {
   fireEvent.keyDown(alvo, { key })
@@ -244,11 +257,12 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   useToastStore.setState({ toasts: [] })
 })
 
 describe('as saidas do relato aberto', () => {
-  it('em qualquer coluna, "Encerrar relato…" e "Pedir informacao" lado a lado; encerrar fora da coluna que encerra move para ela', async () => {
+  it('em qualquer coluna, "Encerrar relato…"; encerrar fora da coluna que encerra move para ela', async () => {
     dublê.abrir.mockResolvedValue(aberto(relato(), { CanAskInfo: true }))
     dublê.mover.mockImplementation(
       async (_p: string, _r: string, corpo: { StatePublicId: string }) =>
@@ -256,7 +270,7 @@ describe('as saidas do relato aberto', () => {
     )
     montar()
 
-    // O relato esta na primeira coluna — e as duas saidas ja estao la.
+    // O relato esta na primeira coluna — e a saida ja esta la.
     fireEvent.click(await screen.findByRole('button', { name: 'Encerrar relato…' }))
     expect(screen.queryByRole('button', { name: 'Concluir relato' })).toBeNull()
 
@@ -307,7 +321,7 @@ describe('as saidas do relato aberto', () => {
     expect(await screen.findByText('por Ana Dona')).toBeTruthy()
   })
 
-  it('pedir informacao na primeira coluna: a pergunta aparece na hora, na caixa de quem relatou e em "Pergunta"', async () => {
+  it('perguntar pela conversa na primeira coluna: a pergunta aparece na hora, na conversa e em "Pergunta"', async () => {
     const pedidoEm = '2026-10-07T12:00:00.000Z'
     dublê.abrir.mockResolvedValue(aberto(relato(), { CanAskInfo: true }))
     dublê.comentarios.mockResolvedValueOnce({ Internal: [], Public: [] }).mockResolvedValue({
@@ -338,21 +352,27 @@ describe('as saidas do relato aberto', () => {
     await detalheNaTela()
     expect(
       screen.getByText(
-        'Encerrar pede um motivo para quem relatou, e pedir informação devolve o relato sem encerrar',
+        'Encerrar pede um motivo para quem relatou, e Perguntar, na conversa, devolve o relato sem encerrar',
       ),
     ).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Pedir informação' }))
-    const dialogo = screen.getByRole('dialog', { name: 'Pedir informação' })
-    fireEvent.change(within(dialogo).getByLabelText('O que você precisa saber'), {
-      target: { value: 'Em qual navegador isso aconteceu?' },
-    })
-    fireEvent.click(within(dialogo).getByRole('button', { name: 'Pedir' }))
+    // O botao do card saiu: perguntar e escrever, e se escreve na conversa.
+    expect(screen.queryByRole('button', { name: 'Pedir informação' })).toBeNull()
+    fireEvent.change(caixaDeFora(), { target: { value: 'Em qual navegador isso aconteceu?' } })
+    expect(
+      screen.getByText('Enviar só avisa quem relatou, e Perguntar abre onde a pessoa responde'),
+    ).toBeTruthy()
 
-    await waitFor(() =>
-      expect(dublê.pedir).toHaveBeenCalledWith('p-1', 'r-1', {
-        Body: 'Em qual navegador isso aconteceu?',
-      }),
-    )
+    vi.useFakeTimers()
+    fireEvent.click(screen.getByRole('button', { name: 'Perguntar a quem relatou' }))
+    expect(screen.getByText('Enviando a pergunta para quem relatou…')).toBeTruthy()
+    await passar(5000)
+    vi.useRealTimers()
+
+    expect(dublê.pedir).toHaveBeenCalledWith('p-1', 'r-1', {
+      Body: 'Em qual navegador isso aconteceu?',
+      ReplyToPublicId: null,
+    })
+    expect(dublê.comentarPublico).not.toHaveBeenCalled()
     // Sem fechar e abrir o card: a conversa e relida, e a pergunta esta nos dois lugares.
     const bloco = (await screen.findByText('Esperando quem relatou')).closest(
       'section',
@@ -361,8 +381,11 @@ describe('as saidas do relato aberto', () => {
     expect(bloco.textContent).toContain('Pergunta: Em qual navegador isso aconteceu?')
     expect(screen.getAllByText('Em qual navegador isso aconteceu?')).toHaveLength(2)
     expect(dublê.comentarios).toHaveBeenCalledTimes(2)
-    // Pedido feito, nao se pede de novo; encerrar continua.
-    expect(screen.queryByRole('button', { name: 'Pedir informação' })).toBeNull()
+    // Pergunta feita, nao se pergunta de novo: a conversa diz de quem e a vez; encerrar continua.
+    expect(screen.queryByRole('button', { name: 'Perguntar a quem relatou' })).toBeNull()
+    expect(
+      screen.getByText('A pergunta está com quem relatou, e a resposta chega aqui'),
+    ).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Encerrar relato…' })).toBeTruthy()
   })
 
@@ -388,13 +411,14 @@ describe('as saidas do relato aberto', () => {
     expect(dublê.mover).not.toHaveBeenCalled()
   })
 
-  it('arquivado, ou ja encerrado, nao oferece encerrar nem pedir', async () => {
+  it('arquivado, ou ja encerrado, nao oferece encerrar nem perguntar', async () => {
     const arquivado = relato({ ArchivedAt: '2026-10-05T12:00:00.000Z' })
     dublê.abrir.mockResolvedValue(aberto(arquivado, { CanAskInfo: true }))
     montar({ resumo: arquivado })
     await screen.findByRole('button', { name: 'Desarquivar' })
     expect(screen.queryByRole('button', { name: 'Encerrar relato…' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Pedir informação' })).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: /Para quem relatou/ }))
+    expect(screen.queryByRole('button', { name: 'Perguntar a quem relatou' })).toBeNull()
     cleanup()
 
     const noFeito = relato({ StatePublicId: 's-3', StateName: 'Feito', Closed: true })
@@ -402,31 +426,35 @@ describe('as saidas do relato aberto', () => {
     montar({ resumo: noFeito })
     await screen.findByRole('heading', { name: 'Encerrado' })
     expect(screen.queryByRole('button', { name: 'Encerrar relato…' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Pedir informação' })).toBeNull()
+    // Encerrado ainda se escreve a quem relatou, mas nao se pergunta mais.
+    caixaDeFora()
+    expect(screen.queryByRole('button', { name: 'Perguntar a quem relatou' })).toBeNull()
   })
 
-  it('o pedido que falha deixa o dialogo aberto com o texto, e o aviso diz por que', async () => {
+  it('a pergunta recusada volta ao campo, com o motivo, e nao vira comentario', async () => {
     dublê.abrir.mockResolvedValue(aberto(relato(), { CanAskInfo: true }))
     dublê.pedir.mockRejectedValue(new PanelError('Quem relatou nao aceita perguntas.', 409))
     montar()
     await detalheNaTela()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pedir informação' }))
-    const dialogo = screen.getByRole('dialog', { name: 'Pedir informação' })
-    const campo = within(dialogo).getByLabelText('O que você precisa saber') as HTMLTextAreaElement
-    fireEvent.change(campo, { target: { value: 'Em qual navegador?' } })
-    fireEvent.click(within(dialogo).getByRole('button', { name: 'Pedir' }))
+    fireEvent.change(caixaDeFora(), { target: { value: 'Em qual navegador?' } })
+    vi.useFakeTimers()
+    fireEvent.click(screen.getByRole('button', { name: 'Perguntar a quem relatou' }))
+    await passar(5000)
 
-    expect((await screen.findByRole('alert')).textContent).toMatch(/aceita perguntas\./)
-    expect(screen.getByRole('dialog', { name: 'Pedir informação' })).toBe(dialogo)
-    expect(campo.value).toBe('Em qual navegador?')
+    expect(dublê.pedir).toHaveBeenCalledTimes(1)
+    expect(dublê.comentarPublico).not.toHaveBeenCalled()
+    expect(caixaDeFora().value).toBe('Em qual navegador?')
+    expect(screen.getByText(/aceita perguntas\./)).toBeTruthy()
   })
 
-  it('sem poder perguntar, so o encerrar, com a frase dele', async () => {
+  it('sem poder perguntar, so o encerrar, com a frase dele, e a conversa sem o Perguntar', async () => {
     montar()
     await detalheNaTela()
-    expect(screen.queryByRole('button', { name: 'Pedir informação' })).toBeNull()
     expect(screen.getByText('Encerrar pede um motivo, que é o que quem relatou lê')).toBeTruthy()
+    caixaDeFora()
+    expect(screen.queryByRole('button', { name: 'Perguntar a quem relatou' })).toBeNull()
+    expect(screen.getByText('Quem relatou lê na página de acompanhamento')).toBeTruthy()
   })
 })
 

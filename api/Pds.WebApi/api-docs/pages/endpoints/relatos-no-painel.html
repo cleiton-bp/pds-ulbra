@@ -204,7 +204,7 @@ duplicados</a>.</p>
 <table>
   <tr><th>Método</th><th>Rota</th><th>O que faz</th></tr>
   <tr><td><span class="verb post">POST</span></td><td><code>.../reports/{reportPublicId}/closure</code></td><td>Encerra com um desfecho e um <strong>motivo obrigatório</strong>, que quem relatou vê.</td></tr>
-  <tr><td><span class="verb post">POST</span></td><td><code>.../reports/{reportPublicId}/info-request</code></td><td>Devolve pedindo informação. Recusada se quem relatou não aceitou dúvidas.</td></tr>
+  <tr><td><span class="verb post">POST</span></td><td><code>.../reports/{reportPublicId}/info-request</code></td><td>Devolve com uma pergunta, que só ela abre onde quem relatou responde. Também aceita <code>ReplyToPublicId</code>. Recusada se quem relatou não aceitou dúvidas.</td></tr>
   <tr><td><span class="verb get">GET</span></td><td><code>/projects/{publicId}/reports/moderation</code></td><td>Uma página de uma aba (<code>state</code>): <code>Pending</code> do mais antigo ao mais novo; <code>Approved</code> e <code>Rejected</code> da decisão mais recente à mais antiga. Traz <code>Counts</code> e <code>PendingTotal</code>.</td></tr>
   <tr><td><span class="verb put">PUT</span></td><td><code>.../reports/{reportPublicId}/moderation</code></td><td>Libera para o público, ou decide que não vai. Voltar para <code>pending</code> é recusado. Com <code>From</code>, se outra pessoa decidiu no meio, <strong>409</strong>.</td></tr>
 </table>

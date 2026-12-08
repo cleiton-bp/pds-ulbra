@@ -652,8 +652,8 @@ function InfoRequestFields({ draft, change }: { draft: CycleSettingsViewModel; c
         explicacao="Em vez de encerrar, o time manda uma pergunta, e a pessoa responde na página de acompanhamento do relato."
         aoTrocar={(InfoRequestEnabled) => change({ InfoRequestEnabled })}
       />
-      {/* A condicao vem antes dos prazos: descobrir depois, ao nao achar o botao no card,
-          faz parecer defeito. O texto entre aspas e o da caixinha do formulario. */}
+      {/* A condicao vem antes dos prazos: descobrir depois, ao nao achar o Perguntar na
+          conversa, faz parecer defeito. O texto entre aspas e o da caixinha do formulario. */}
       <Hint className="mt-1 ml-6 text-caption">
         Só vale para quem marcou, no formulário, “Pode me perguntar algo sobre isto, se precisarem”.
       </Hint>
@@ -691,9 +691,10 @@ function InfoRequestFields({ draft, change }: { draft: CycleSettingsViewModel; c
           de encerrar como “Não será feito”.
         </p>
         <p>
-          O botão Pedir informação aparece no card, ao lado de Encerrar relato, e quando a pessoa
-          responde, a resposta chega ao card e os prazos param de contar.
+          O botão Perguntar fica na conversa Para quem relatou, ao lado de Enviar, e só ele abre
+          onde a pessoa responde.
         </p>
+        <p>Quando a pessoa responde, a resposta chega ao card e os prazos param de contar.</p>
       </HowItWorks>
     </div>
   )

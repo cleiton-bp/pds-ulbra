@@ -22,8 +22,13 @@ export type JourneyStage = Omit<PublicStageViewModel, 'IsCurrent' | 'ReplyReceiv
  * **Tudo antes do passo atual aparece percorrido, mesmo o que o time pulou.** Um relato
  * pode pular etapas, e o passo pulado sem marca, antes do atual, deixava quem relatou
  * em duvida se ele ainda ia acontecer. Ele sai preenchido como os outros, so sem data:
- * a data continua sendo so de quando o relato chegou de verdade. Depois do atual, so o
- * que tem data (o relato que voltou a uma etapa anterior ja passou por eles).
+ * a data continua sendo so de quando o relato chegou de verdade.
+ *
+ * **Depois do atual, tudo volta a faltar**, mesmo o que tem data. O relato que voltou
+ * (reaberto por quem relatou, ou devolvido pelo time) ja passou por eles, mas a linha
+ * conta onde ele esta agora: o "Concluído" cheio, com data e a frase de encerrado, logo
+ * abaixo do passo atual, dizia que o relato tinha acabado e recomecado ao mesmo tempo.
+ * A data da passagem anterior tambem sai, pelo mesmo motivo.
  *
  * **Jornada vazia e projeto sem jornada**, e a tela diz isso em vez de prometer
  * movimento que nao vai acontecer.
@@ -60,9 +65,14 @@ export function PublicJourney({
 
   const indiceAtual = currentId === null ? -1 : stages.findIndex((passo) => passo.id === currentId)
   const temAtual = indiceAtual >= 0
-  /** Ja passou: chegou de verdade (tem data), ou esta antes do atual (inclusive o pulado). */
+  /**
+   * Ja passou: esta antes do atual (inclusive o pulado). Sem passo atual, vale a data, que
+   * e tudo o que se sabe. Depois do atual, nunca: o relato que voltou mostra o que falta.
+   */
   const percorrido = (index: number) =>
-    stages[index]?.ReachedAt != null || (temAtual && index < indiceAtual)
+    temAtual ? index < indiceAtual : stages[index]?.ReachedAt != null
+  /** A data so ate o passo atual: depois dele, seria a de uma passagem que ja nao vale. */
+  const mostraData = (index: number) => !temAtual || index <= indiceAtual
 
   return (
     <section className={cn('rounded-xl border border-border bg-surface-raised p-5', className)}>
@@ -125,7 +135,7 @@ export function PublicJourney({
                       agora
                     </span>
                   )}
-                  {passo.ReachedAt !== null && (
+                  {passo.ReachedAt !== null && mostraData(index) && (
                     <span className="text-caption text-fg-muted tabular-nums">
                       {formatDateTime(passo.ReachedAt)}
                     </span>
@@ -160,7 +170,7 @@ export function PublicJourney({
 
 /**
  * O ponto de cada passo: cheio no que ja foi percorrido (inclusive o pulado, antes do
- * atual), anel no passo atual, vazio no que ainda nao chegou.
+ * atual), anel no passo atual, vazio no que ainda nao chegou (ou nao chegou de novo).
  *
  * **A forma carrega a informacao junto com a cor**, porque cor sozinha nao e lida por
  * quem nao a distingue — e esta e a tela que qualquer pessoa abre do telefone.

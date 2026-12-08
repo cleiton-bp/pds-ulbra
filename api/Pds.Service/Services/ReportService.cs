@@ -1060,11 +1060,20 @@ public partial class ReportService : IReportService
         if (autor is null)
             throw new ForbiddenException("So alguem identificado pode pedir informacao a quem relatou.");
 
+        // **A pergunta nasce na conversa com quem relatou**, e cita como a fala comum: so
+        // uma mensagem dessa conversa, e do mesmo relato. E o que deixa o time perguntar
+        // de novo em cima da resposta que acabou de chegar.
+        var citada = dto.ReplyToPublicId is { } replyTo
+            ? await _unitOfWork.ReportPublicComments.FindInReportAsync(report.Id, replyTo, cancellationToken)
+              ?? throw new KeyNotFoundException("A mensagem respondida nao foi encontrada.")
+            : null;
+
         await _unitOfWork.ReportPublicComments.AddAsync(new ReportPublicComment
         {
             ReportId = report.Id,
             UserId = autor.Id,
             Body = texto,
+            ReplyToId = citada?.Id,
         }, cancellationToken);
 
         var pedido = new ReportInfoRequest
