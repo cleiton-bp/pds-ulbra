@@ -613,16 +613,6 @@ export interface ReportInfoRequestViewModel {
   CloseAt: string
 }
 
-/**
- * A pergunta a quem relatou, feita pelo "Perguntar" da conversa. Vira um comentario
- * publico, e so ela abre a caixa de resposta do outro lado.
- */
-export interface AskInfoRequest {
-  Body: string
-  /** A mensagem da conversa com quem relatou que a pergunta responde, como no comentario. */
-  ReplyToPublicId?: string | null
-}
-
 export interface ReportDetailViewModel extends ReportSummaryViewModel {
   /**
    * As respostas, cada uma com a pergunta como estava no envio, na ordem; a caixa
@@ -656,7 +646,8 @@ export interface ReportDetailViewModel extends ReportSummaryViewModel {
   /** O pedido de informacao aberto, ou nulo quando nao ha. */
   InfoRequest: ReportInfoRequestViewModel | null
   /**
-   * Da para devolver este relato pedindo informacao, **agora**.
+   * A proxima mensagem do time para quem relatou abre um pedido de informacao, **agora**:
+   * pede resposta e comeca a contar os prazos.
    *
    * **E a conclusao, e nao a configuracao.** Falso pode ser o recurso desligado, o
    * relato ja encerrado, o pedido ja aberto, ou — o caso que importa — quem
@@ -664,6 +655,15 @@ export interface ReportDetailViewModel extends ReportSummaryViewModel {
    * tem em maos.
    */
   CanAskInfo: boolean
+  /**
+   * O time pode escrever para quem relatou: o projeto conversa com quem relatou, a pessoa
+   * aceitou perguntas, e o relato nao esta arquivado.
+   *
+   * **Falso deixa a conversa so para ler**, e a tela diz o motivo pelo que ja tem em
+   * maos: arquivado, recusou perguntas (`AcceptsQuestions` falso), entrou antes da
+   * pergunta (nulo), ou o projeto nao conversa. Encerrado continua verdadeiro.
+   */
+  CanWriteToReporter: boolean
   /**
    * Se este relato ja pode ser lido por quem nao o escreveu.
    *
@@ -806,7 +806,7 @@ export type ReporterFeedbackCredential =
  *
  * Vale por qualquer porta que abriu o relato: o retorno sobre o encerramento e de
  * quem relatou, e prender a nota ao link fazia o relato terminar sem resposta para
- * quem volta pela lista pessoal. Responder e anexar continuam so pelo link.
+ * quem volta pela lista pessoal, como responder. Anexar continua so pelo link.
  */
 export type ConfirmReportRequest = ReporterFeedbackCredential & {
   TrackingCode: string
@@ -943,9 +943,12 @@ export interface PublicReportViewModel {
 }
 
 /** A resposta de quem relatou. Leva as mesmas credenciais da consulta. */
-export interface ReplyToReportRequest {
+/**
+ * A resposta de quem relatou a mensagem do time. Vai pela porta por onde a pagina entrou:
+ * o token do link, a chave com o codigo pessoal, ou a chave com o cracha.
+ */
+export type ReplyToReportRequest = ReporterFeedbackCredential & {
   TrackingCode: string
-  Token: string
   Body: string
 }
 

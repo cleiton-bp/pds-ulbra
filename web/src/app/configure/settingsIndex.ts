@@ -561,7 +561,8 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     synonyms: [
       'pedir informação',
       'perguntar a quem relatou',
-      'botão perguntar',
+      'conversa com quem relatou',
+      'responder quem relatou',
       'devolver relato',
       'falta informação',
       'prazo',

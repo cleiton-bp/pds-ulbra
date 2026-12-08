@@ -311,8 +311,8 @@ public class WatchReportTrackingDto
 ///
 /// <para><b>Leva uma das credenciais que abrem o relato</b>, e so uma: o token do
 /// link, a chave com o codigo pessoal, ou a chave com o cracha do site. O retorno
-/// sobre o encerramento e de quem relatou, por qualquer porta que prove isso;
-/// responder a pergunta do time e anexar continuam so pelo link. Recusa igual para
+/// sobre o encerramento e de quem relatou, por qualquer porta que prove isso, como
+/// responder a pergunta do time; anexar continua so pelo link. Recusa igual para
 /// qualquer credencial errada.</para>
 /// </summary>
 public class ConfirmReportDto
@@ -394,6 +394,10 @@ public class ReopenReportDto
 /// <summary>
 /// O time devolve o relato pedindo informacao.
 ///
+/// <para><b>O painel nao usa esta rota.</b> La, a mensagem do time na conversa com quem
+/// relatou ja abre o pedido (ver <c>comments/public</c>); esta continua para quem integra
+/// pela API.</para>
+///
 /// <para><b>O texto diz o que falta, e nao que falta.</b> "Preciso de mais
 /// detalhes" devolve o problema para quem ja nao sabia o que dizer; "em qual
 /// navegador, e o que aparecia na tela" e uma pergunta que da para responder.</para>
@@ -420,7 +424,12 @@ public class AskInfoDto
 ///
 /// <para><b>So enquanto ha pedido aberto.</b> Nao e canal livre: sem a pergunta do
 /// outro lado, isto viraria uma caixa de entrada sem dono e sem moderacao — e a
-/// conversa nao passa por moderacao, de proposito.</para>
+/// conversa nao passa por moderacao, de proposito. O pedido nasce da mensagem do time
+/// na conversa, e a resposta o fecha.</para>
+///
+/// <para>Aceita as mesmas credenciais de <see cref="ConfirmReportDto"/>: o link, o
+/// codigo pessoal ou o cracha. Responder e de quem relatou, por qualquer porta que prove
+/// isso.</para>
 /// </summary>
 public class ReplyToReportDto
 {
@@ -428,8 +437,17 @@ public class ReplyToReportDto
     /// <example>7K2M-9QXP-4TRV</example>
     public string? TrackingCode { get; set; }
 
-    /// <summary>O token entregue uma unica vez.</summary>
+    /// <summary>O token do link, quando a pagina abriu por ele.</summary>
     public string? Token { get; set; }
+
+    /// <summary>A chave publica do projeto, com o codigo pessoal ou com o cracha.</summary>
+    public string? Key { get; set; }
+
+    /// <summary>O codigo pessoal, quando a pagina abriu pela lista do codigo.</summary>
+    public string? ReporterCode { get; set; }
+
+    /// <summary>O cracha do site, quando a pagina abriu pela lista da identidade.</summary>
+    public string? IdentityToken { get; set; }
 
     /// <summary>A resposta.</summary>
     /// <example>Foi no Chrome do celular, e a tela ficava branca depois de tocar em pagar.</example>

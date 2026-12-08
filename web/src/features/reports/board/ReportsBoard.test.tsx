@@ -170,6 +170,7 @@ function detalhe(id: string, extra: Partial<ReportSummaryViewModel> = {}): Repor
     Closure: null,
     InfoRequest: null,
     CanAskInfo: false,
+    CanWriteToReporter: true,
     ModerationState: 'Approved',
     Contexts: [],
     Reopenings: [],

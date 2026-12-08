@@ -86,7 +86,6 @@ vi.mock('@/data', async (importOriginal) => {
       addInternalComment: vi.fn(),
       addPublicComment: vi.fn(),
       closeReport: vi.fn(),
-      askInfo: vi.fn(),
       // Os vinculos do card aberto: nenhum, nestes testes.
       listLinks: vi.fn().mockResolvedValue([]),
       setAssignee: dublê.responsavel,
@@ -231,6 +230,7 @@ function aberto(
     Closure: null,
     InfoRequest: null,
     CanAskInfo: false,
+    CanWriteToReporter: false,
     ModerationState: 'Pending',
     Contexts: [],
     Reopenings: [],

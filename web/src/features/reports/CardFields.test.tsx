@@ -133,6 +133,7 @@ function aberto(resumo: ReportSummaryViewModel): ReportDetailViewModel {
     Closure: null,
     InfoRequest: null,
     CanAskInfo: false,
+    CanWriteToReporter: true,
     ModerationState: 'Pending',
     Contexts: [],
     Reopenings: [],

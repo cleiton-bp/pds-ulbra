@@ -74,7 +74,6 @@ const dublê = vi.hoisted(() => ({
   historico: vi.fn(),
   abrir: vi.fn(),
   encerrar: vi.fn(),
-  pedir: vi.fn(),
   anexos: vi.fn(),
   atualizar: vi.fn(),
   // O card novo: criar, e o "Levar para a Sprint 2" do aviso.
@@ -128,7 +127,6 @@ vi.mock('@/data', async (importOriginal) => {
         return pedacoDoHistorico(await dublê.historico(publicId, reportPublicId), opcoes)
       },
       closeReport: dublê.encerrar,
-      askInfo: dublê.pedir,
       setPosition: dublê.lugar,
       refreshReport: dublê.atualizar,
       createTeamCard: dublê.criar,
@@ -1171,6 +1169,7 @@ describe('abrir um relato', () => {
       Closure: null,
       InfoRequest: null,
       CanAskInfo: false,
+      CanWriteToReporter: true,
       Contexts: [],
     })
 
@@ -1713,12 +1712,12 @@ describe('a espera antes de quem relatou ver', () => {
  * **E a distincao que da nome ao passo.** "Nao reproduzi" e "nao vamos fazer" sao
  * decisoes opostas, e chegando iguais do outro lado a pessoa entende que acabou e
  * para de responder — o relato morre por ruido. A tela precisa oferecer as duas
- * saidas a vista: o "Encerrar relato…" no card, e o "Perguntar" na conversa com quem
- * relatou, que e onde a pergunta se escreve. A frase debaixo do encerrar aponta para
- * ele, para a primeira nunca chegar como a segunda.
+ * saidas a vista: o "Encerrar relato…" no card, e a conversa com quem relatou, onde
+ * toda mensagem abre a vez dela de responder. A frase debaixo do encerrar aponta para
+ * a conversa, para a primeira nunca chegar como a segunda.
  *
- * E quem decide se da para devolver e a API, em `CanAskInfo` — que ja e a conclusao
- * de quatro coisas, e nao a configuracao de nenhuma.
+ * E quem decide se da para escrever e a API, em `CanWriteToReporter`, que ja e a
+ * conclusao de quatro coisas, e nao a configuracao de nenhuma.
  */
 describe('devolver o relato pedindo informação', () => {
   afterEach(() => {
@@ -1740,6 +1739,7 @@ describe('devolver o relato pedindo informação', () => {
       Closure: null,
       InfoRequest: null,
       CanAskInfo: false,
+      CanWriteToReporter: true,
       Contexts: [],
       ...extra,
     })
@@ -1755,28 +1755,39 @@ describe('devolver o relato pedindo informação', () => {
     aberto({ CanAskInfo: true })
 
     expect(await screen.findByRole('button', { name: 'Encerrar relato…' })).toBeTruthy()
-    expect(screen.getByText(/e Perguntar, na conversa, devolve o relato sem encerrar/)).toBeTruthy()
+    expect(screen.getByText(/e escrever na conversa pede uma resposta sem encerrar/)).toBeTruthy()
     conversaComQuemRelatou()
-    expect(screen.getByRole('button', { name: 'Perguntar a quem relatou' })).toBeTruthy()
-  })
-
-  it('e a de devolver some quando a API diz que não dá', async () => {
-    // Quem escreveu nao aceitou responder duvidas, o relato ja esta encerrado, ja
-    // ha um pedido aberto, ou o projeto desligou o recurso. A tela nao precisa
-    // saber qual — ela le a conclusao.
-    aberto({ CanAskInfo: false })
-
-    await screen.findByRole('button', { name: 'Encerrar relato…' })
-    conversaComQuemRelatou()
+    expect(screen.getByRole('textbox', { name: 'Para quem relatou' })).toBeTruthy()
+    // Um botao so: escrever ja e perguntar.
+    expect(screen.getByRole('button', { name: 'Escrever para quem relatou' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Perguntar a quem relatou' })).toBeNull()
   })
 
-  it('perguntar manda o texto, e não encerra nada', async () => {
+  it('e a conversa fica só para ler quando a API diz que não dá para escrever', async () => {
+    // Quem escreveu nao aceitou responder duvidas, o relato esta arquivado, ou o projeto
+    // desligou o recurso. A tela le a conclusao, e o resumo diz qual foi.
+    aberto({ CanWriteToReporter: false, AcceptsQuestions: false })
+
+    await screen.findByRole('button', { name: 'Encerrar relato…' })
+    conversaComQuemRelatou()
+    expect(screen.queryByRole('textbox', { name: 'Para quem relatou' })).toBeNull()
+    expect(screen.getByText('Quem relatou preferiu não receber perguntas')).toBeTruthy()
+  })
+
+  it('escrever manda a mensagem, abre a vez de quem relatou, e não encerra nada', async () => {
     aberto({ CanAskInfo: true })
-    dublê.pedir.mockResolvedValue({
+    dublê.comentarPublico.mockResolvedValue({
+      PublicId: 'pc-1',
+      FromReporter: false,
+      AuthorName: 'Caio',
+      Body: 'Em qual navegador isso aconteceu?',
+      CreatedAt: '2026-09-19T00:00:00.000Z',
+    })
+    dublê.atualizar.mockResolvedValue({
       ...relato('r-1', 'o botao some'),
       Closure: null,
       CanAskInfo: false,
+      CanWriteToReporter: true,
       InfoRequest: {
         AskedByName: 'Caio',
         AskedAt: '2026-09-19T00:00:00.000Z',
@@ -1791,29 +1802,24 @@ describe('devolver o relato pedindo informação', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Para quem relatou' }), {
       target: { value: 'Em qual navegador isso aconteceu?' },
     })
-    // A pergunta espera os 5 s do "Desfazer", como toda fala para quem relatou.
+    // A mensagem espera os 5 s do "Desfazer", como toda fala para quem relatou.
     vi.useFakeTimers()
-    fireEvent.click(screen.getByRole('button', { name: 'Perguntar a quem relatou' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Escrever para quem relatou' }))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000)
     })
     vi.useRealTimers()
 
-    expect(dublê.pedir).toHaveBeenCalledWith('p-1', 'r-1', {
+    expect(dublê.comentarPublico).toHaveBeenCalledWith('p-1', 'r-1', {
       Body: 'Em qual navegador isso aconteceu?',
-      ReplyToPublicId: null,
     })
     // **O ponto do teste.** Devolver e encerrar sao rotas diferentes porque sao
-    // decisoes diferentes. E a pergunta nao e um comentario comum: so ela abre a
-    // caixa de resposta de quem relatou.
+    // decisoes diferentes: a mensagem pede resposta, e nunca encerra.
     expect(dublê.encerrar).not.toHaveBeenCalled()
-    expect(dublê.comentarPublico).not.toHaveBeenCalled()
 
     // E a tela passa a mostrar que a bola esta com quem relatou.
     expect(await screen.findByText('Esperando quem relatou')).toBeTruthy()
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Perguntar a quem relatou' })).toBeNull(),
-    )
+    expect(screen.getByText('Quem relatou já pode responder, e a resposta chega aqui')).toBeTruthy()
   })
 
   it('o relato já devolvido mostra os dois prazos, e que dá para reabrir', async () => {

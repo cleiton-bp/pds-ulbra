@@ -211,12 +211,6 @@ export const apiProjectReportService: ProjectReportService = {
       request,
     ),
 
-  askInfo: (publicId, reportPublicId, request) =>
-    apiPost<ReportDetailViewModel>(
-      `/projects/${publicId}/reports/${reportPublicId}/info-request`,
-      request,
-    ),
-
   listComments: (publicId, reportPublicId, options) =>
     apiGet<ReportCommentsViewModel>(
       `/projects/${publicId}/reports/${reportPublicId}/comments${

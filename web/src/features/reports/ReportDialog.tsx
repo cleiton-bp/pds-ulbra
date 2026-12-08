@@ -269,14 +269,14 @@ export function ReportDialog({
   const colunaQueEncerra = colunas?.find((item) => item.ClosesReport) ?? null
 
   /**
-   * Quando oferecer "Encerrar relato…" (e o "Perguntar" da conversa com quem relatou):
-   * **sempre que o relato estiver aberto**, em qualquer coluna.
+   * Quando oferecer "Encerrar relato…": **sempre que o relato estiver aberto**, em
+   * qualquer coluna.
    *
-   * Antes os dois so apareciam com o relato ja parado na coluna que encerra — e, com
-   * mais de uma coluna, nao havia momento em que o pedido de informacao aparecesse:
-   * mover para a ultima obrigava a encerrar, e depois de encerrado nao se pede mais.
-   * Perguntar e o gesto da triagem, na primeira coluna; mora na conversa porque a
-   * pergunta e uma fala, e so ela abre a caixa de resposta de quem relatou.
+   * Antes ele so aparecia com o relato ja parado na coluna que encerra — e, com mais de
+   * uma coluna, nao havia momento em que o pedido de informacao aparecesse: mover para a
+   * ultima obrigava a encerrar, e depois de encerrado nao se pede mais. Pedir e o gesto
+   * da triagem, na primeira coluna, e hoje e so escrever na conversa com quem relatou: a
+   * mensagem abre a vez dela, com onde responder.
    *
    * **Encerrar fora da coluna que encerra move para ela**, pelo mesmo dialogo do motivo
    * (que ja diz "Mover para Concluido encerra este relato"); ja nela, ou no projeto que
@@ -436,33 +436,6 @@ export function ReportDialog({
   }
 
   /**
-   * Pergunta a quem relatou, pelo "Perguntar" da conversa: devolve o relato pedindo
-   * informacao, e do outro lado a pessoa ganha onde responder.
-   *
-   * **Nao encerra nada**, e e essa a diferenca que da nome ao passo: quem precisa
-   * de contexto e quem recusa de fato tomaram decisoes opostas, e chegando iguais
-   * do outro lado a pessoa entende que acabou e para de responder.
-   *
-   * **A falha sobe para a caixa**, que devolve o texto ao campo com o motivo: a
-   * pergunta ja tinha saido do campo durante a espera do "Desfazer".
-   */
-  async function perguntar(body: string, respondeA?: string) {
-    const aberto = await projectReportService.askInfo(projectPublicId, reportPublicId, {
-      Body: body,
-      ReplyToPublicId: respondeA ?? null,
-    })
-
-    acoes.current += 1
-    setDetalhe(aberto)
-    setPedido(aberto.InfoRequest)
-    setPodePedir(aberto.CanAskInfo)
-    setVersao((n) => n + 1)
-    // A pergunta virou fala para quem relatou: a conversa e relida, e ela aparece na
-    // caixa e no bloco "Esperando quem relatou" sem fechar e abrir o card.
-    conversa.revalidate()
-  }
-
-  /**
    * Arquivar o relato. **Aberto, ele encerra junto**: o dialogo e o do encerramento,
    * com desfecho e motivo, porque quem relatou le — e a partir dali reabre ou
    * finaliza. Ja encerrado, so sai da tela, e a confirmacao e simples.
@@ -613,6 +586,31 @@ export function ReportDialog({
 
   const ehDoTime = report?.Kind === 'Team'
   const arquivado = atual?.ArchivedAt != null
+
+  /**
+   * **A conversa com quem relatou so se escreve com o sim dela.** Toda mensagem pede
+   * resposta (a API abre a vez de quem relatou), e quem marcou que nao quer perguntas fica
+   * com a conversa so para ler. Antes do detalhe chegar vale o que o resumo ja diz; o
+   * detalhe traz a conclusao da API, que tambem sabe se o projeto conversa.
+   */
+  const escreveParaQuemRelatou = detalhe
+    ? detalhe.CanWriteToReporter
+    : !arquivado && atual?.AcceptsQuestions === true
+
+  /** A frase em cima da conversa com quem relatou: o que acontece ao enviar, ou por que nao. */
+  const fraseDaConversaDeFora = escreveParaQuemRelatou
+    ? fechamento !== null
+      ? 'Encerrado, quem relatou responde confirmando ou reabrindo'
+      : pedido !== null
+        ? 'Quem relatou já pode responder, e a resposta chega aqui'
+        : 'Quem relatou lê na página de acompanhamento e responde por lá'
+    : arquivado
+      ? 'Para escrever a quem relatou, desarquive o relato'
+      : atual?.AcceptsQuestions === false
+        ? 'Quem relatou preferiu não receber perguntas'
+        : atual?.AcceptsQuestions == null
+          ? 'Quem relatou não foi perguntado se responde'
+          : 'Este projeto não conversa com quem relatou'
 
   // Os rascunhos do card: o Esc em camadas, e a pergunta antes de fechar ou de trocar
   // de card com texto por salvar.
@@ -988,12 +986,12 @@ export function ReportDialog({
                         </Button>
                       </div>
                       {/* **Devolver e encerrar continuam lado a lado na frase.** Sao as duas
-                        saidas de um relato que nao da para tocar agora; o devolver mora no
-                        Perguntar da conversa, onde a pergunta e escrita, e a frase diz onde
-                        ele esta para "nao reproduzi" nao chegar como recusa. */}
+                        saidas de um relato que nao da para tocar agora; devolver e escrever
+                        na conversa com quem relatou, e a frase diz isso para "nao reproduzi"
+                        nao chegar como recusa. */}
                       <p className="mt-1.5 text-caption text-fg-muted leading-normal">
                         {podePedir
-                          ? 'Encerrar pede um motivo para quem relatou, e Perguntar, na conversa, devolve o relato sem encerrar'
+                          ? 'Encerrar pede um motivo, e escrever na conversa pede uma resposta sem encerrar'
                           : 'Encerrar pede um motivo, que é o que quem relatou lê'}
                       </p>
                     </div>
@@ -1148,11 +1146,14 @@ export function ReportDialog({
                     aoComentar={() => setVersao((n) => n + 1)}
                     anexosPorFala={anexos.porFala}
                     aoExpirar={anexos.refresh}
-                    paraQuemRelatou={arquivado ? 'ler' : 'escrever'}
-                    aoPerguntar={
-                      podePedir && !arquivado && fechamento === null ? perguntar : undefined
-                    }
-                    esperandoResposta={pedido !== null}
+                    paraQuemRelatou={escreveParaQuemRelatou ? 'escrever' : 'ler'}
+                    fraseDeFora={fraseDaConversaDeFora}
+                    // A mensagem pode ter aberto a vez de quem relatou: o card relido mostra
+                    // a espera, e a conversa relida da a ela o texto que foi perguntado.
+                    aoEscreverParaQuemRelatou={() => {
+                      reler()
+                      conversa.revalidate()
+                    }}
                   />
 
                   <ReportHistory

@@ -65,60 +65,6 @@ public partial class ReportService : IReportService
 
     private const string TrackingRefusal = TrackedReportGate.Refusal;
 
-    /// <summary>
-    /// Se responder a pergunta do time ja aceita o codigo pessoal no lugar do token do
-    /// link. <b>Enquanto for falso, a regra "o codigo sozinho confirma e reabre"
-    /// (<c>TrackingCodeCanAct</c>) e ignorada</b>: quem abre pela lista pessoal le o
-    /// relato e da o retorno sobre o encerramento, mas nao responde pergunta, seja qual
-    /// for o valor gravado.
-    ///
-    /// <para><b>Confirmar e reabrir ja nao dependem daqui.</b> Desde 26/11/2026 eles
-    /// aceitam o link, o codigo pessoal e o cracha (ver
-    /// <see cref="RequireFeedbackReporterAsync"/>): o retorno sobre o encerramento e de
-    /// quem relatou, por qualquer porta que prove isso.</para>
-    ///
-    /// <para><b>A API ignora, e nao so a tela esconde.</b> Responder so passa pela porta
-    /// do link (<see cref="TrackedReportGate"/>), e quem chega pelo codigo nao tem o
-    /// token. Obedecer ao valor gravado ligava botoes que a propria API
-    /// recusava com 404 — e o projeto que ligou a regra antes de ela sair da tela de
-    /// Ciclo ficou sem como desliga-la.</para>
-    ///
-    /// <para><b>Nada e apagado.</b> A coluna, o valor gravado, o DTO e o salvamento
-    /// seguem iguais, e a tela de Ciclo continua mandando de volta o que recebeu.
-    /// Ignorar aqui, em vez de zerar no banco, e o que deixa a volta sem migracao e
-    /// devolve a cada projeto a escolha que ele ja tinha feito.</para>
-    ///
-    /// <para><b>O que falta para virar verdadeiro:</b></para>
-    /// <list type="number">
-    /// <item><see cref="ReplyAsync"/> aceitar chave publica + codigo + protocolo como
-    /// alternativa ao token, com a mesma conferencia de
-    /// <see cref="OpenByReporterCodeAsync"/> — modo codigo pessoal, codigo que existe,
-    /// relato daquele codigo, uma recusa so. E conferindo a regra gravada <b>dentro
-    /// delas</b>: a acao desligada na resposta nao impede ninguem de chamar a rota
-    /// direto.</item>
-    /// <item>A pagina de acompanhamento mandar o codigo na resposta quando nao tem o
-    /// token, como ja manda ao confirmar e ao reabrir.</item>
-    /// <item>A tela de Ciclo mostrar a regra de novo: <c>MOSTRAR_REGRA_DO_CODIGO</c>,
-    /// em <c>CycleSettingsScreen.tsx</c>, vira verdadeiro, os dois testes pulados
-    /// voltam e sai o que confere que ela esta fora da tela.</item>
-    /// <item>O texto que hoje diz que a regra e ignorada voltar a dizer que ela
-    /// decide: a observacao de <c>by-code/open</c> no controlador, a de
-    /// <see cref="IReportService.OpenByReporterCodeAsync"/>, o resumo de
-    /// <c>OpenByReporterCodeDto</c>, o campo <c>TrackingCodeCanAct</c> em
-    /// <c>CycleSettingsDto</c>, <c>CycleSettingsViewModel</c> e
-    /// <c>ProjectCycleSettings</c>, o contrato <c>cycleSettings.ts</c> da web, as paginas
-    /// <c>rotas-publicas</c>, <c>codigo-e-moderacao</c>, <c>pedido-e-espera</c>,
-    /// <c>configuracoes</c>, <c>o-ciclo-fecha</c>, <c>identidade-e-visibilidade</c> e
-    /// <c>o-que-existe</c> da documentacao, e os comentarios
-    /// da pagina de acompanhamento (<c>report.ts</c>, <c>reportService.ts</c>,
-    /// <c>tracking.ts</c>, <c>TrackingPage.tsx</c>).</item>
-    /// </list>
-    /// <para>Feito isso, a volta da API e esta linha — o espelho da constante da
-    /// tela. Ler os arquivos do relato pelo codigo ja existe, e nao depende daqui:
-    /// ler nunca foi agir (ver ReporterCodeGate).</para>
-    /// </summary>
-    private const bool ActionsAcceptReporterCode = false;
-
     private readonly IUnitOfWork _unitOfWork;
 
     /// <summary>
@@ -581,18 +527,20 @@ public partial class ReportService : IReportService
     }
 
     /// <summary>
-    /// O relato de quem da o retorno sobre o encerramento, pela credencial que abriu a
-    /// pagina: o token do link, a chave com o codigo pessoal, ou a chave com o cracha.
+    /// O relato de quem relatou, pela credencial que abriu a pagina: o token do link, a
+    /// chave com o codigo pessoal, ou a chave com o cracha.
     ///
-    /// <para><b>O retorno e de quem relatou, por qualquer porta que prove isso.</b> Quem
-    /// volta pela lista pessoal e a mesma pessoa que recebeu o link, e prender a nota ao
-    /// link fazia o encerramento terminar sem resposta. Cada porta confere como na
-    /// abertura, com a mesma recusa unica.</para>
+    /// <para><b>Responder, confirmar e reabrir sao de quem relatou, por qualquer porta que
+    /// prove isso.</b> Quem volta pela lista pessoal e a mesma pessoa que recebeu o link, e
+    /// prender as acoes ao link deixava a pergunta do time sem resposta e o encerramento
+    /// sem retorno. Cada porta confere como na abertura, com a mesma recusa unica.</para>
     ///
-    /// <para>Devolve tambem se essa pessoa pode responder a pergunta do time, que continua
-    /// so pelo link (ver <see cref="ActionsAcceptReporterCode"/>).</para>
+    /// <para><b>A regra gravada <c>TrackingCodeCanAct</c> nao entra aqui</b>, e continua
+    /// gravada e ignorada: as acoes de quem relatou valem pelas tres portas desde
+    /// 07/12/2026, e o que cada porta prova e a mesma coisa, que o relato e de quem esta
+    /// lendo.</para>
     /// </summary>
-    private async Task<(Report Report, bool PodeAgir)> RequireFeedbackReporterAsync(
+    private async Task<Report> RequireReporterAsync(
         string? trackingCode,
         string? token,
         string? key,
@@ -601,30 +549,22 @@ public partial class ReportService : IReportService
         CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(token))
-            return (await RequireTrackedReportAsync(trackingCode, token, cancellationToken), true);
+            return await RequireTrackedReportAsync(trackingCode, token, cancellationToken);
 
         if (!string.IsNullOrWhiteSpace(key) && !string.IsNullOrWhiteSpace(reporterCode))
-        {
-            var pelaLista = await ReporterCodeGate.RequireAsync(
+            return await ReporterCodeGate.RequireAsync(
                 _unitOfWork, key, reporterCode, trackingCode, cancellationToken);
 
-            return (pelaLista, await ReporterCodeCanActAsync(pelaLista, cancellationToken));
-        }
-
         if (!string.IsNullOrWhiteSpace(key) && !string.IsNullOrWhiteSpace(identityToken))
-        {
-            var pelaIdentidade = await InheritedIdentityGate.RequireAsync(
+            return await InheritedIdentityGate.RequireAsync(
                 _unitOfWork, key, identityToken, trackingCode, cancellationToken);
-
-            return (pelaIdentidade, false);
-        }
 
         throw new KeyNotFoundException(TrackingRefusal);
     }
 
     public async Task<PublicReportViewModel> ConfirmAsync(ConfirmReportDto dto, CancellationToken cancellationToken = default)
     {
-        var (report, podeAgir) = await RequireFeedbackReporterAsync(
+        var report = await RequireReporterAsync(
             dto.TrackingCode, dto.Token, dto.Key, dto.ReporterCode, dto.IdentityToken, cancellationToken);
         var regras = await _unitOfWork.ProjectCycleSettings
             .FindByProjectWithoutSessionAsync(report.ProjectId, cancellationToken);
@@ -689,12 +629,12 @@ public partial class ReportService : IReportService
 
         await _notifier.CardChangedAsync(report.PublicId);
 
-        return await BuildPublicAsync(report, podeAgir, cancellationToken);
+        return await BuildPublicAsync(report, podeAgir: true, cancellationToken);
     }
 
     public async Task<PublicReportViewModel> ReopenAsync(ReopenReportDto dto, CancellationToken cancellationToken = default)
     {
-        var (report, podeAgir) = await RequireFeedbackReporterAsync(
+        var report = await RequireReporterAsync(
             dto.TrackingCode, dto.Token, dto.Key, dto.ReporterCode, dto.IdentityToken, cancellationToken);
         var project = report.Project;
 
@@ -805,7 +745,7 @@ public partial class ReportService : IReportService
         foreach (var subtarefa in voltaram ?? [])
             await _notifier.CardChangedAsync(subtarefa);
 
-        return await BuildPublicAsync(report, podeAgir, cancellationToken);
+        return await BuildPublicAsync(report, podeAgir: true, cancellationToken);
     }
 
     /// <summary>
@@ -879,12 +819,10 @@ public partial class ReportService : IReportService
     /// encerramento, confirmar com nota e reabrir, nao depende daqui: vale para quem
     /// chegou por qualquer porta.
     ///
-    /// <para><b>E parametro obrigatorio, e nao um padrao.</b> Quem chega pelo link
-    /// pode; quem chega pela lista pessoal hoje nao pode, e so vai poder quando a
-    /// resposta aceitar o codigo e o projeto tiver ligado isso, ver
-    /// <see cref="ActionsAcceptReporterCode"/>. Um valor padrao faria a chamada nova
-    /// nascer permitindo, que e o lado errado para errar — e obrigar a declarar forca
-    /// quem acrescentar um caminho a pensar nele.</para>
+    /// <para><b>E parametro obrigatorio, e nao um padrao.</b> Hoje as tres portas (o
+    /// link, o codigo pessoal e o cracha) respondem, ver <see cref="RequireReporterAsync"/>.
+    /// Um valor padrao faria a chamada nova nascer permitindo, que e o lado errado para
+    /// errar — e obrigar a declarar forca quem acrescentar um caminho a pensar nele.</para>
     /// </param>
     private async Task<PublicReportViewModel> BuildPublicAsync(Report report, bool podeAgir, CancellationToken cancellationToken)
     {
@@ -913,7 +851,7 @@ public partial class ReportService : IReportService
                 new PublicClosureActionsViewModel(
                     // **O retorno nao depende de podeAgir.** Toda porta que chega aqui ja
                     // provou que o relato e de quem le, e confirmar e reabrir aceitam as
-                    // tres credenciais (ver RequireFeedbackReporterAsync).
+                    // tres credenciais (ver RequireReporterAsync).
                     !respondeu,
                     // Quem confirmou fechou a conversa: o problema que volta depois
                     // disso e outro relato.
@@ -967,7 +905,8 @@ public partial class ReportService : IReportService
                 ? null
                 : new PublicInfoRequestViewModel(
                     pedido.AskedAt, pedido.CloseAt, DateTime.UtcNow >= pedido.WarnAt),
-            // Escrever so enquanto ha pergunta aberta — e so para quem pode agir.
+            // Escrever so enquanto ha pergunta aberta: a mensagem do time que a abriu pede a
+            // resposta, e a resposta a fecha. Pelas tres portas (ver RequireReporterAsync).
             podeAgir && pedido is not null,
             reaberturas
                 .Select(reabertura => new PublicReopeningViewModel(
@@ -1046,8 +985,6 @@ public partial class ReportService : IReportService
             throw new ArgumentException($"O texto pode ter ate {ReportPublicComment.MaxBodyLength} caracteres.");
 
         var agora = DateTime.UtcNow;
-        var aviso = regras?.InfoRequestWarnDays ?? CycleSettingsDefaults.InfoRequestWarnDays;
-        var encerra = regras?.InfoRequestCloseDays ?? CycleSettingsDefaults.InfoRequestCloseDays;
 
         // **Aqui o autor e obrigatorio**, ao contrario do encerramento: o sistema
         // encerra sozinho quando um prazo vence, mas nunca pergunta sozinho. Sem
@@ -1076,57 +1013,18 @@ public partial class ReportService : IReportService
             ReplyToId = citada?.Id,
         }, cancellationToken);
 
-        var pedido = new ReportInfoRequest
-        {
-            ReportId = report.Id,
-            AskedByUserId = autor.Id,
-            AskedByUser = autor,
-            AskedAt = agora,
-            // **Os dois prazos sao gravados, e nao lidos depois.** Mudar a
-            // configuracao do projeto nao pode mover o prazo de um pedido que ja
-            // esta correndo: quem foi avisado de uma data precisa continuar tendo
-            // aquela data.
-            WarnAt = agora.AddDays(aviso),
-            CloseAt = agora.AddDays(aviso + encerra),
-        };
-
-        await _unitOfWork.ReportInfoRequests.AddAsync(pedido, cancellationToken);
-
-        await _unitOfWork.Events.AddAsync(new Event
-        {
-            AccountId = project.AccountId,
-            ProjectId = project.Id,
-            ReportId = report.Id,
-            UserId = autor.Id,
-            Type = EventTypeEnum.ReportInfoRequested,
-            Source = EventSourceEnum.Panel,
-            // O texto do pedido nao vai junto: ele e comentario, e esta tabela nao
-            // se consegue limpar. Vao os prazos, que e o que a contagem quer.
-            Payload = JsonSerializer.Serialize(new
-            {
-                warn_days = aviso,
-                close_days = encerra,
-            }),
-        }, cancellationToken);
+        // O pedido e o evento sao os mesmos da mensagem da conversa (ver InfoRequests): os
+        // dois prazos gravados agora, e o fim agendado depois da gravacao.
+        var pedido = await InfoRequests.OpenAsync(_unitOfWork, report, autor, regras, agora, cancellationToken);
 
         await _unitOfWork.CommitAsync(cancellationToken);
 
-        // Depois da gravacao, e engolindo a falha: o prazo esta na linha do pedido,
-        // e a subida da aplicacao reencontra o que venceu sem ter sido fechado.
-        try
-        {
-            await _scheduler.ScheduleAsync(
-                DelayedCheckKind.InfoRequest, report.PublicId,
-                pedido.CloseAt - agora, cancellationToken);
-        }
-        catch (Exception)
-        {
-            // Ver o paragrafo acima.
-        }
+        await InfoRequests.ScheduleExpiryAsync(_scheduler, report, pedido, agora, cancellationToken);
 
         await _notifier.CardChangedAsync(report.PublicId);
 
         return Detail(report, null, InfoRequestOf(pedido), canAskInfo: false,
+            InfoRequests.CanWriteToReporter(report, regras),
             await ReopeningsOfAsync(report.Id, cancellationToken), AllowsReportArchiving(regras),
             await TeamIdsForAsync([report], cancellationToken),
             await FaceOfAsync(report, cancellationToken));
@@ -1134,7 +1032,10 @@ public partial class ReportService : IReportService
 
     public async Task<PublicReportViewModel> ReplyAsync(ReplyToReportDto dto, CancellationToken cancellationToken = default)
     {
-        var report = await RequireTrackedReportAsync(dto.TrackingCode, dto.Token, cancellationToken);
+        // Por qualquer porta que prove que o relato e dela: o link, o codigo pessoal ou o
+        // cracha. Ver RequireReporterAsync.
+        var report = await RequireReporterAsync(
+            dto.TrackingCode, dto.Token, dto.Key, dto.ReporterCode, dto.IdentityToken, cancellationToken);
 
         // **So enquanto ha pergunta aberta.** Sem isto, a rota viraria uma caixa de
         // entrada sem dono e sem moderacao — e a conversa nao passa por moderacao,
@@ -1550,7 +1451,7 @@ public partial class ReportService : IReportService
         if (avisado is Guid avisada)
             await _notifier.NotificationArrivedAsync(project.PublicId, avisada, NotificationKindEnum.Assignment);
 
-        return Detail(card, null, null, canAskInfo: false, [], AllowsReportArchiving(regras),
+        return Detail(card, null, null, canAskInfo: false, InfoRequests.CanWriteToReporter(card, regras), [], AllowsReportArchiving(regras),
             await TeamIdsForAsync([card], cancellationToken),
             await FaceOfAsync(card, cancellationToken));
     }
@@ -1627,7 +1528,7 @@ public partial class ReportService : IReportService
 
         await _notifier.CardChangedAsync(card.PublicId);
 
-        return Detail(card, null, null, canAskInfo: false, [], AllowsReportArchiving(regras),
+        return Detail(card, null, null, canAskInfo: false, InfoRequests.CanWriteToReporter(card, regras), [], AllowsReportArchiving(regras),
             await TeamIdsForAsync([card], cancellationToken),
             await FaceOfAsync(card, cancellationToken));
     }
@@ -1763,7 +1664,7 @@ public partial class ReportService : IReportService
     private async Task<ReportDetailViewModel> DetailOfAsync(Report report, ProjectCycleSettings? regras, CancellationToken cancellationToken)
     {
         if (report.Kind == CardKindEnum.Team)
-            return Detail(report, null, null, canAskInfo: false, [], AllowsReportArchiving(regras),
+            return Detail(report, null, null, canAskInfo: false, InfoRequests.CanWriteToReporter(report, regras), [], AllowsReportArchiving(regras),
             await TeamIdsForAsync([report], cancellationToken),
             await FaceOfAsync(report, cancellationToken));
 
@@ -1771,6 +1672,7 @@ public partial class ReportService : IReportService
         var pedido = await _unitOfWork.ReportInfoRequests.FindOpenAsync(report.Id, cancellationToken);
 
         return Detail(report, ClosureOf(fechamento), InfoRequestOf(pedido), CanAskInfo(report, regras, fechamento, pedido),
+            InfoRequests.CanWriteToReporter(report, regras),
             await ReopeningsOfAsync(report.Id, cancellationToken), AllowsReportArchiving(regras),
             await TeamIdsForAsync([report], cancellationToken),
             await FaceOfAsync(report, cancellationToken));
@@ -2253,6 +2155,7 @@ public partial class ReportService : IReportService
         // ninguem fez. Encerrado: nao ha mais o que perguntar, e um pedido aberto
         // deixou de fazer sentido — mas quem o fecha e o prazo dele, nao este caminho.
         return Detail(report, ClosureOf(fechamento), null, canAskInfo: false,
+            InfoRequests.CanWriteToReporter(report, regras),
             await ReopeningsOfAsync(report.Id, cancellationToken), AllowsReportArchiving(regras),
             await TeamIdsForAsync([report], cancellationToken),
             await FaceOfAsync(report, cancellationToken));
@@ -3160,8 +3063,6 @@ public partial class ReportService : IReportService
         var report = await ReporterCodeGate.RequireAsync(
             _unitOfWork, dto.Key, dto.Code, dto.TrackingCode, cancellationToken);
 
-        var podeAgir = await ReporterCodeCanActAsync(report, cancellationToken);
-
         await _unitOfWork.Events.AddAsync(new Event
         {
             AccountId = report.AccountId,
@@ -3177,7 +3078,9 @@ public partial class ReportService : IReportService
 
         await _unitOfWork.CommitAsync(cancellationToken);
 
-        return await BuildPublicAsync(report, podeAgir, cancellationToken);
+        // Responde, confirma e reabre: a porta prova que o relato e dela (ver
+        // RequireReporterAsync).
+        return await BuildPublicAsync(report, podeAgir: true, cancellationToken);
     }
 
     public async Task<PublicReportViewModel> OpenByIdentityAsync(OpenByIdentityDto dto, CancellationToken cancellationToken = default)
@@ -3200,59 +3103,31 @@ public partial class ReportService : IReportService
 
         await _unitOfWork.CommitAsync(cancellationToken);
 
-        // Le e da o retorno sobre o encerramento, mas nao responde pergunta: a mesma
-        // regra do codigo pessoal.
-        return await BuildPublicAsync(report, podeAgir: false, cancellationToken);
-    }
-
-    /// <summary>
-    /// Se quem chega pelo codigo pessoal pode agir no relato. A abertura e o acompanhamento
-    /// ao vivo perguntam a mesma coisa, e a resposta mora num lugar so.
-    ///
-    /// <para><b>E aqui que a regra do codigo sozinho decide, quando puder.</b> Enquanto
-    /// responder so aceitar o token, obedecer ao valor gravado mostraria um campo que a
-    /// propria API recusa; entao ele fica gravado e e ignorado. O
-    /// que falta para voltar esta em <see cref="ActionsAcceptReporterCode"/>.</para>
-    /// </summary>
-    private async Task<bool> ReporterCodeCanActAsync(Report report, CancellationToken cancellationToken)
-    {
-        var regras = await _unitOfWork.ProjectCycleSettings
-            .FindByProjectWithoutSessionAsync(report.ProjectId, cancellationToken);
-
-        return ActionsAcceptReporterCode
-            && (regras?.TrackingCodeCanAct ?? CycleSettingsDefaults.TrackingCodeCanAct);
+        // Responde, confirma e reabre, como pelo link e pelo codigo pessoal: a porta prova
+        // que o relato e dela (ver RequireReporterAsync).
+        return await BuildPublicAsync(report, podeAgir: true, cancellationToken);
     }
 
     public async Task<LiveTrackingAccess> AuthorizeLiveTrackingAsync(WatchReportTrackingDto dto, CancellationToken cancellationToken = default)
     {
-        // **Uma credencial so, na ordem da abertura**: o link, que age; o codigo e o cracha,
-        // que leem. As portas sao as mesmas das rotas de abrir, com a mesma recusa unica
-        // para qualquer engano: o hub nao pode virar um jeito de sondar o que a rota recusa.
+        // **Uma credencial so, na ordem da abertura**: o link, o codigo e o cracha, as tres
+        // agindo. As portas sao as mesmas das rotas de abrir, com a mesma recusa unica para
+        // qualquer engano: o hub nao pode virar um jeito de sondar o que a rota recusa.
         Report report;
-        bool podeAgir;
 
         if (!string.IsNullOrWhiteSpace(dto.Token))
-        {
             report = await TrackedReportGate.RequireAsync(
                 _unitOfWork, dto.TrackingCode, dto.Token, cancellationToken);
-            podeAgir = true;
-        }
         else if (!string.IsNullOrWhiteSpace(dto.Key) && !string.IsNullOrWhiteSpace(dto.ReporterCode))
-        {
             report = await ReporterCodeGate.RequireAsync(
                 _unitOfWork, dto.Key, dto.ReporterCode, dto.TrackingCode, cancellationToken);
-            podeAgir = await ReporterCodeCanActAsync(report, cancellationToken);
-        }
         else if (!string.IsNullOrWhiteSpace(dto.Key) && !string.IsNullOrWhiteSpace(dto.IdentityToken))
-        {
             report = await InheritedIdentityGate.RequireAsync(
                 _unitOfWork, dto.Key, dto.IdentityToken, dto.TrackingCode, cancellationToken);
-            podeAgir = false;
-        }
         else
-        {
             throw new KeyNotFoundException(TrackedReportGate.Refusal);
-        }
+
+        const bool podeAgir = true;
 
         // **Sem o evento de visualizacao.** Abrir o relato ja gravou; acompanhar e a mesma
         // tela continuando aberta, e gravar a cada reconexao inflaria a contagem de quem
@@ -3409,6 +3284,7 @@ public partial class ReportService : IReportService
         await _unitOfWork.CommitAsync(cancellationToken);
 
         return Detail(report, ClosureOf(fechamento), InfoRequestOf(pedido), CanAskInfo(report, regras, fechamento, pedido),
+            InfoRequests.CanWriteToReporter(report, regras),
             reaberturas, AllowsReportArchiving(regras),
             await TeamIdsForAsync([report], cancellationToken),
             await FaceOfAsync(report, cancellationToken));
@@ -3432,6 +3308,7 @@ public partial class ReportService : IReportService
         ReportClosureViewModel? closure,
         ReportInfoRequestViewModel? infoRequest,
         bool canAskInfo,
+        bool canWriteToReporter,
         IReadOnlyList<ReportReopeningViewModel> reopenings,
         bool allowsReportArchiving,
         IReadOnlySet<long> team,
@@ -3464,6 +3341,7 @@ public partial class ReportService : IReportService
         closure,
         infoRequest,
         canAskInfo,
+        canWriteToReporter,
         report.ModerationState,
         // Em ordem de chave, e nao na que o navegador mandou: a mesma informacao
         // trocando de lugar entre dois relatos faz procurar de novo a cada um.

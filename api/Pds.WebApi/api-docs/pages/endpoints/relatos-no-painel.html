@@ -175,7 +175,7 @@ duplicados</a>.</p>
   <tr><td><span class="verb post">POST</span></td><td><code>.../comments/internal</code></td><td>Escreve para o time. O texto não sai da tabela dele. <code>ReplyToPublicId</code> responde a uma mensagem da mesma conversa (404 se não for).</td></tr>
   <tr><td><span class="verb put">PUT</span></td><td><code>.../comments/internal/{commentPublicId}</code></td><td>Corrige com o texto inteiro (<code>Body</code>). <strong>Só quem escreveu</strong> (403, inclusive para quem administra). Volta com <code>EditedAt</code>.</td></tr>
   <tr><td><span class="verb delete">DELETE</span></td><td><code>.../comments/internal/{commentPublicId}</code></td><td>Apaga. <strong>Só quem escreveu</strong> (403). Sai da conversa, da contagem e do sino.</td></tr>
-  <tr><td><span class="verb post">POST</span></td><td><code>.../comments/public</code></td><td>Escreve para quem relatou. <strong>Rota própria, e não um campo.</strong> Também aceita <code>ReplyToPublicId</code>.</td></tr>
+  <tr><td><span class="verb post">POST</span></td><td><code>.../comments/public</code></td><td>Escreve para quem relatou. <strong>Rota própria, e não um campo.</strong> Sem pedido aberto e sem encerramento, abre o pedido de informação, e quem relatou ganha onde responder. Também aceita <code>ReplyToPublicId</code>. <strong>403</strong> se quem relatou não aceitou dúvidas ou o projeto desligou o pedido.</td></tr>
   <tr><td><span class="verb get">GET</span></td><td><code>.../reports/{reportPublicId}/attachments</code></td><td>Os arquivos confirmados, com endereço assinado e nome original. <strong>Não grava visualização.</strong> Ver <a href="#/endpoints/midia">Mídia: anexar e ler</a>.</td></tr>
 </table>
 </div>
@@ -204,7 +204,7 @@ duplicados</a>.</p>
 <table>
   <tr><th>Método</th><th>Rota</th><th>O que faz</th></tr>
   <tr><td><span class="verb post">POST</span></td><td><code>.../reports/{reportPublicId}/closure</code></td><td>Encerra com um desfecho e um <strong>motivo obrigatório</strong>, que quem relatou vê.</td></tr>
-  <tr><td><span class="verb post">POST</span></td><td><code>.../reports/{reportPublicId}/info-request</code></td><td>Devolve com uma pergunta, que só ela abre onde quem relatou responde. Também aceita <code>ReplyToPublicId</code>. Recusada se quem relatou não aceitou dúvidas.</td></tr>
+  <tr><td><span class="verb post">POST</span></td><td><code>.../reports/{reportPublicId}/info-request</code></td><td>Devolve com uma pergunta, como a mensagem que abre o pedido. O painel não usa esta rota, porque escrever em <code>comments/public</code> já abre o pedido. Também aceita <code>ReplyToPublicId</code>. Recusada se quem relatou não aceitou dúvidas.</td></tr>
   <tr><td><span class="verb get">GET</span></td><td><code>/projects/{publicId}/reports/moderation</code></td><td>Uma página de uma aba (<code>state</code>): <code>Pending</code> do mais antigo ao mais novo; <code>Approved</code> e <code>Rejected</code> da decisão mais recente à mais antiga. Traz <code>Counts</code> e <code>PendingTotal</code>.</td></tr>
   <tr><td><span class="verb put">PUT</span></td><td><code>.../reports/{reportPublicId}/moderation</code></td><td>Libera para o público, ou decide que não vai. Voltar para <code>pending</code> é recusado. Com <code>From</code>, se outra pessoa decidiu no meio, <strong>409</strong>.</td></tr>
 </table>

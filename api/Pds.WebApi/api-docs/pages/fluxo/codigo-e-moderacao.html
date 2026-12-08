@@ -4,8 +4,8 @@
 <div class="resumo">
   <strong>Em resumo</strong>
   <ul>
-    <li>O código pessoal e a identidade do seu sistema listam os relatos da pessoa, só para ler.</li>
-    <li>Confirmar, reabrir, responder e anexar continuam pedindo o token do link.</li>
+    <li>O código pessoal e a identidade do seu sistema listam os relatos da pessoa, e por eles ela confirma, reabre e responde.</li>
+    <li>Anexar continua pedindo o token do link.</li>
     <li>Em projeto público, só aparece o relato que o time liberou na Moderação.</li>
   </ul>
 </div>
@@ -26,13 +26,13 @@ devolve ate 50 relatos, sem o token de nenhum
       ↓
 a pessoa escolhe um  →  POST /public/reports/by-code/open  { Key, Code, TrackingCode }
       ↓
-grava "visualizado" com by: reporter_code  →  a mesma visao publica do link, com as acoes desligadas
+grava "visualizado" com by: reporter_code  →  a mesma visao publica do link, que confirma, reabre e responde, mas nao anexa
       ↓
 POST /public/reports/by-code/attachments  { Key, Code, TrackingCode }  →  os arquivos, so para ler</div>
 
 <ul>
   <li><strong>Sem token na lista</strong>: senão doze símbolos valeriam tanto quanto todos os links juntos.</li>
-  <li><strong>Só leitura</strong>: <code>tracking_code_can_act</code> segue gravado e ignorado até as outras rotas aceitarem o código, o que é <strong>Adiado</strong>.</li>
+  <li><strong>Age, menos anexar</strong>: confirmar, reabrir e responder aceitam o código no lugar do token; <code>tracking_code_can_act</code> segue gravado e ignorado.</li>
   <li><strong>Visualização</strong>: ver a lista e ler os arquivos não gravam; abrir um relato grava com <code>by: reporter_code</code>.</li>
   <li><strong>Os arquivos</strong>: passam pela mesma porta de <code>by-code/open</code>, com links de minutos, <code>Cache-Control: no-store</code> e sem o nome original.</li>
 </ul>
@@ -57,7 +57,7 @@ devolve ate 50 relatos, sem o token de nenhum: sem campo de codigo: a lista carr
       ↓
 a pessoa escolhe um  →  POST /public/reports/by-identity/open  { Key, IdentityToken, TrackingCode }
       ↓
-grava "visualizado" com by: inherited_identity  →  a mesma visao publica do link, com as acoes desligadas
+grava "visualizado" com by: inherited_identity  →  a mesma visao publica do link, que confirma, reabre e responde, mas nao anexa
       ↓
 POST /public/reports/by-identity/attachments  { Key, IdentityToken, TrackingCode }  →  os arquivos, so para ler</div>
 

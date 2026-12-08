@@ -27,10 +27,6 @@ import { instalarRemendosDoRadix } from '@/test/radixNoJsdom'
  *   enviar). A falha depois da espera devolve o texto, com o motivo.
  * - **Ctrl+Enter (ou ⌘+Enter) envia** nas duas caixas e na correcao, e a dica e lida com
  *   o campo. Na caixa de quem relatou, o atalho passa pela mesma espera.
- * - **Perguntar so existe quando da para perguntar**, e so na conversa com quem relatou.
- *   A pergunta passa pela mesma espera com "Desfazer", pode citar uma mensagem e sai pelo
- *   Perguntar, nunca como comentario comum: so ela abre onde a pessoa responde. Sai como
- *   pergunta mesmo se o botao sumir no meio da espera, ou se o card fechar.
  */
 const BRUNO = 'b1000000-0000-4000-8000-000000000002'
 const JOAO = 'c1000000-0000-4000-8000-000000000003'
@@ -424,7 +420,8 @@ describe('a resposta a quem relatou espera antes de sair', () => {
     dublê.comentarPublico.mockRejectedValue(
       new PanelError('Relato arquivado nao recebe resposta.', 409),
     )
-    montar()
+    const aoEscreverParaQuemRelatou = vi.fn()
+    montar(undefined, { aoEscreverParaQuemRelatou })
     vi.useFakeTimers()
 
     fireEvent.change(caixaDeFora(), { target: { value: 'Ja corrigimos, pode testar?' } })
@@ -434,6 +431,8 @@ describe('a resposta a quem relatou espera antes de sair', () => {
     expect(dublê.comentarPublico).toHaveBeenCalledTimes(1)
     expect(caixaDeFora().value).toBe('Ja corrigimos, pode testar?')
     expect(screen.getByText(/não recebe resposta\./)).toBeTruthy()
+    // Recusada, nada mudou do outro lado: quem abriu o card nao tem o que reler.
+    expect(aoEscreverParaQuemRelatou).not.toHaveBeenCalled()
   })
 
   it('no relato arquivado, a caixa de quem relatou so se le', () => {
@@ -443,178 +442,29 @@ describe('a resposta a quem relatou espera antes de sair', () => {
     expect(screen.getByText('Para escrever a quem relatou, desarquive o relato')).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: 'Para quem relatou' })).toBeNull()
   })
-})
 
-describe('perguntar a quem relatou, pela conversa', () => {
-  const PERGUNTAR = { name: 'Perguntar a quem relatou' }
-
-  it('o Perguntar so aparece quando da para perguntar, e a frase da conversa diz a diferenca', () => {
-    montar()
-    escolherAba(/Para quem relatou/)
-    expect(screen.queryByRole('button', PERGUNTAR)).toBeNull()
-    expect(screen.getByText('Quem relatou lê na página de acompanhamento')).toBeTruthy()
-    cleanup()
-
-    montar(undefined, { aoPerguntar: vi.fn() })
-    escolherAba(/Para quem relatou/)
-    const perguntar = screen.getByRole('button', PERGUNTAR) as HTMLButtonElement
-    expect(perguntar.textContent).toBe('Perguntar')
-    // Sem texto, nao ha o que perguntar.
-    expect(perguntar.disabled).toBe(true)
-    fireEvent.change(caixaDeFora(), { target: { value: 'Em qual navegador?' } })
-    expect(perguntar.disabled).toBe(false)
-    expect(
-      screen.getByText('Enviar só avisa quem relatou, e Perguntar abre onde a pessoa responde'),
-    ).toBeTruthy()
-    cleanup()
-
-    // Arquivado, a conversa so se le: nem com a pergunta liberada aparece o botao.
-    montar(undefined, { aoPerguntar: vi.fn(), paraQuemRelatou: 'ler' })
-    escolherAba(/Para quem relatou/)
-    expect(screen.queryByRole('button', PERGUNTAR)).toBeNull()
-    cleanup()
-
-    // Pergunta feita: a conversa diz de quem e a vez.
-    montar(undefined, { esperandoResposta: true })
-    escolherAba(/Para quem relatou/)
-    expect(screen.queryByRole('button', PERGUNTAR)).toBeNull()
-    expect(
-      screen.getByText('A pergunta está com quem relatou, e a resposta chega aqui'),
-    ).toBeTruthy()
-  })
-
-  it('a pergunta espera 5 s com "Desfazer", e sai pelo Perguntar, nao como comentario', async () => {
-    const aoPerguntar = vi.fn().mockResolvedValue(undefined)
-    montar(undefined, { aoPerguntar })
-    vi.useFakeTimers()
-
-    fireEvent.change(caixaDeFora(), { target: { value: '  Em qual navegador?  ' } })
-    fireEvent.click(screen.getByRole('button', PERGUNTAR))
-
-    const esperando = screen.getByRole('status')
-    expect(esperando.textContent).toContain('Enviando a pergunta para quem relatou…')
-    expect(within(esperando).getByRole('button', { name: 'Desfazer' })).toBeTruthy()
-    expect(caixaDeFora().value).toBe('')
-
-    await passar(4999)
-    expect(aoPerguntar).not.toHaveBeenCalled()
-    await passar(1)
-    expect(aoPerguntar).toHaveBeenCalledWith('Em qual navegador?', undefined)
-    expect(aoPerguntar).toHaveBeenCalledTimes(1)
-    expect(dublê.comentarPublico).not.toHaveBeenCalled()
-  })
-
-  it('"Desfazer" devolve a pergunta ao campo, e nada sai', async () => {
-    const aoPerguntar = vi.fn().mockResolvedValue(undefined)
-    montar(undefined, { aoPerguntar })
-    vi.useFakeTimers()
-
-    fireEvent.change(caixaDeFora(), { target: { value: 'Em qual navegador?' } })
-    fireEvent.click(screen.getByRole('button', PERGUNTAR))
-    await passar(3000)
-    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
-
-    expect(caixaDeFora().value).toBe('Em qual navegador?')
-    await passar(10_000)
-    expect(aoPerguntar).not.toHaveBeenCalled()
-    expect(dublê.comentarPublico).not.toHaveBeenCalled()
-  })
-
-  it('a pergunta pode citar uma mensagem da conversa', async () => {
-    const aoPerguntar = vi.fn().mockResolvedValue(undefined)
+  it('a frase de quem abriu o card diz por que a conversa so se le', () => {
     montar(
-      {
-        Internal: [],
-        Public: [
-          publico({ PublicId: 'pc-1', FromReporter: true, AuthorName: null, Body: 'Nao abre.' }),
-        ],
-      },
-      { aoPerguntar },
+      { Internal: [], Public: [publico()] },
+      { paraQuemRelatou: 'ler', fraseDeFora: 'Quem relatou preferiu não receber perguntas' },
     )
     escolherAba(/Para quem relatou/)
-    await escolher('Nao abre.', 'Responder')
-    expect(screen.getByText(/Respondendo a/).textContent).toBe('Respondendo a quem relatou')
-
-    vi.useFakeTimers()
-    fireEvent.change(caixaDeFora(), { target: { value: 'Em qual celular?' } })
-    fireEvent.click(screen.getByRole('button', PERGUNTAR))
-    await passar(5000)
-    expect(aoPerguntar).toHaveBeenCalledWith('Em qual celular?', 'pc-1')
+    expect(screen.getByText('Quem relatou preferiu não receber perguntas')).toBeTruthy()
+    expect(screen.queryByText('Para escrever a quem relatou, desarquive o relato')).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Para quem relatou' })).toBeNull()
   })
 
-  it('a pergunta recusada volta ao campo, com o motivo', async () => {
-    const aoPerguntar = vi
-      .fn()
-      .mockRejectedValue(new PanelError('Quem relatou nao aceita perguntas.', 409))
-    montar(undefined, { aoPerguntar })
+  it('enviada, avisa quem abriu o card, porque a mensagem pode ter aberto a vez de quem relatou', async () => {
+    const aoEscreverParaQuemRelatou = vi.fn()
+    montar(undefined, { aoEscreverParaQuemRelatou })
     vi.useFakeTimers()
 
     fireEvent.change(caixaDeFora(), { target: { value: 'Em qual navegador?' } })
-    fireEvent.click(screen.getByRole('button', PERGUNTAR))
-    await passar(5000)
-
-    expect(aoPerguntar).toHaveBeenCalledTimes(1)
-    expect(dublê.comentarPublico).not.toHaveBeenCalled()
-    expect(caixaDeFora().value).toBe('Em qual navegador?')
-    expect(screen.getByText(/aceita perguntas\./)).toBeTruthy()
-  })
-
-  it('o botao que some no meio da espera nao vira comentario: a pergunta sai como pergunta', async () => {
-    const aoPerguntar = vi.fn().mockResolvedValue(undefined)
-    const lida = conversa({ Internal: [], Public: [] })
-    const tela = (extra: Partial<ComponentProps<typeof ReportComments>>) => (
-      <MemoryRouter>
-        <ReportComments
-          projectPublicId="p-1"
-          reportPublicId="r-1"
-          conversa={lida}
-          aoComentar={vi.fn()}
-          {...extra}
-        />
-      </MemoryRouter>
-    )
-    const { rerender } = render(tela({ aoPerguntar }))
-    vi.useFakeTimers()
-
-    fireEvent.change(caixaDeFora(), { target: { value: 'Em qual navegador?' } })
-    fireEvent.click(screen.getByRole('button', PERGUNTAR))
-    // Outra pessoa do time perguntou antes: o Perguntar sai da tela durante a espera.
-    rerender(tela({ esperandoResposta: true }))
-    await passar(5000)
-
-    expect(aoPerguntar).toHaveBeenCalledWith('Em qual navegador?', undefined)
-    expect(dublê.comentarPublico).not.toHaveBeenCalled()
-  })
-
-  it('fechar o card no meio da espera manda a pergunta como pergunta', () => {
-    const aoPerguntar = vi.fn().mockResolvedValue(undefined)
-    const { unmount } = montar(undefined, { aoPerguntar })
-    vi.useFakeTimers()
-
-    fireEvent.change(caixaDeFora(), { target: { value: 'Em qual navegador?' } })
-    fireEvent.click(screen.getByRole('button', PERGUNTAR))
-    unmount()
-
-    expect(aoPerguntar).toHaveBeenCalledWith('Em qual navegador?', undefined)
-    expect(dublê.comentarPublico).not.toHaveBeenCalled()
-  })
-
-  it('com o Perguntar na tela, o Enviar e o Ctrl+Enter continuam so avisando', async () => {
-    const aoPerguntar = vi.fn()
-    montar(undefined, { aoPerguntar })
-    vi.useFakeTimers()
-
-    fireEvent.change(caixaDeFora(), { target: { value: 'Ja corrigimos, pode testar?' } })
-    fireEvent.keyDown(caixaDeFora(), { key: 'Enter', ctrlKey: true })
-    expect(screen.getByText('Enviando para quem relatou…')).toBeTruthy()
-    await passar(5000)
-
-    fireEvent.change(caixaDeFora(), { target: { value: 'Pode testar de novo?' } })
     fireEvent.click(screen.getByRole('button', { name: 'Escrever para quem relatou' }))
-    await passar(5000)
-
-    expect(dublê.comentarPublico).toHaveBeenCalledTimes(2)
-    expect(aoPerguntar).not.toHaveBeenCalled()
+    await passar(4999)
+    expect(aoEscreverParaQuemRelatou).not.toHaveBeenCalled()
+    await passar(1)
+    expect(aoEscreverParaQuemRelatou).toHaveBeenCalledTimes(1)
   })
 })
 

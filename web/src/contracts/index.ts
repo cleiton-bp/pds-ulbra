@@ -157,7 +157,6 @@ export type {
 } from '@/contracts/realtime'
 export type {
   ArchiveCardRequest,
-  AskInfoRequest,
   BlockedOriginReportsRequest,
   BlockedOriginReportsResultViewModel,
   CardAssigneeViewModel,

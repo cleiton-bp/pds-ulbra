@@ -20,11 +20,12 @@ import { escolherNoSelect, instalarRemendosDoRadix } from '@/test/radixNoJsdom'
  * O QUE ESTES TESTES TRAVAM: o relato aberto — as saidas, o que quem relatou ve, e o
  * que se escreve nele.
  *
- * - **"Encerrar relato…" em qualquer coluna, e o "Perguntar" na conversa com quem
- *   relatou.** Encerrar fora da coluna que encerra move para ela, pelo dialogo do motivo;
- *   ja nela, ou sem coluna que encerra, encerra sem mover. A pergunta passa pela espera
- *   do "Desfazer" e aparece na hora, na conversa e em "Pergunta: …"; a recusada volta ao
- *   campo, com o motivo. Arquivado ou ja encerrado, nao ha o que oferecer.
+ * - **"Encerrar relato…" em qualquer coluna, e a conversa com quem relatou com um botao
+ *   so.** Encerrar fora da coluna que encerra move para ela, pelo dialogo do motivo; ja
+ *   nela, ou sem coluna que encerra, encerra sem mover. A mensagem passa pela espera do
+ *   "Desfazer", abre a vez de quem relatou e aparece na hora em "Pergunta: …"; a recusada
+ *   volta ao campo, com o motivo. Sem o sim de quem relatou, arquivado ou com o projeto
+ *   sem conversa, a conversa so le e diz por que.
  * - **Tirar da coluna que encerra pergunta antes** de reabrir o encerramento que quem
  *   relatou ainda nao confirmou — "Cancelar" nao move nada.
  * - **O que quem relatou ve** fica junto do controle que move: o encerramento, a
@@ -47,7 +48,6 @@ const dublê = vi.hoisted(() => ({
   reler: vi.fn(),
   mover: vi.fn(),
   encerrar: vi.fn(),
-  pedir: vi.fn(),
   comentarios: vi.fn(),
   historico: vi.fn(),
   vinculos: vi.fn(),
@@ -72,7 +72,6 @@ vi.mock('@/data', async (importOriginal) => {
       refreshReport: dublê.reler,
       moveReport: dublê.mover,
       closeReport: dublê.encerrar,
-      askInfo: dublê.pedir,
       setArchived: vi.fn(),
       listComments: dublê.comentarios,
       listReportHistory: dublê.historico,
@@ -165,6 +164,7 @@ function aberto(
     Closure: null,
     InfoRequest: null,
     CanAskInfo: false,
+    CanWriteToReporter: true,
     ModerationState: 'Pending',
     Contexts: [],
     Reopenings: [],
@@ -321,22 +321,21 @@ describe('as saidas do relato aberto', () => {
     expect(await screen.findByText('por Ana Dona')).toBeTruthy()
   })
 
-  it('perguntar pela conversa na primeira coluna: a pergunta aparece na hora, na conversa e em "Pergunta"', async () => {
+  it('escrever na conversa abre a vez de quem relatou: a espera aparece na hora, com a mensagem', async () => {
     const pedidoEm = '2026-10-07T12:00:00.000Z'
+    const mensagem = {
+      PublicId: 'pc-1',
+      FromReporter: false,
+      AuthorName: 'Ana Dona',
+      Body: 'Em qual navegador isso aconteceu?',
+      CreatedAt: pedidoEm,
+    }
     dublê.abrir.mockResolvedValue(aberto(relato(), { CanAskInfo: true }))
-    dublê.comentarios.mockResolvedValueOnce({ Internal: [], Public: [] }).mockResolvedValue({
-      Internal: [],
-      Public: [
-        {
-          PublicId: 'pc-1',
-          FromReporter: false,
-          AuthorName: 'Ana Dona',
-          Body: 'Em qual navegador isso aconteceu?',
-          CreatedAt: pedidoEm,
-        },
-      ],
-    })
-    dublê.pedir.mockResolvedValue(
+    dublê.comentarios
+      .mockResolvedValueOnce({ Internal: [], Public: [] })
+      .mockResolvedValue({ Internal: [], Public: [mensagem] })
+    dublê.comentarPublico.mockResolvedValue(mensagem)
+    dublê.reler.mockResolvedValue(
       aberto(relato(), {
         CanAskInfo: false,
         InfoRequest: {
@@ -352,40 +351,35 @@ describe('as saidas do relato aberto', () => {
     await detalheNaTela()
     expect(
       screen.getByText(
-        'Encerrar pede um motivo para quem relatou, e Perguntar, na conversa, devolve o relato sem encerrar',
+        'Encerrar pede um motivo, e escrever na conversa pede uma resposta sem encerrar',
       ),
     ).toBeTruthy()
-    // O botao do card saiu: perguntar e escrever, e se escreve na conversa.
-    expect(screen.queryByRole('button', { name: 'Pedir informação' })).toBeNull()
     fireEvent.change(caixaDeFora(), { target: { value: 'Em qual navegador isso aconteceu?' } })
     expect(
-      screen.getByText('Enviar só avisa quem relatou, e Perguntar abre onde a pessoa responde'),
+      screen.getByText('Quem relatou lê na página de acompanhamento e responde por lá'),
     ).toBeTruthy()
+    // Um botao so, o de enviar: toda mensagem pede resposta.
+    expect(screen.queryByRole('button', { name: 'Perguntar a quem relatou' })).toBeNull()
 
     vi.useFakeTimers()
-    fireEvent.click(screen.getByRole('button', { name: 'Perguntar a quem relatou' }))
-    expect(screen.getByText('Enviando a pergunta para quem relatou…')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Escrever para quem relatou' }))
+    expect(screen.getByText('Enviando para quem relatou…')).toBeTruthy()
     await passar(5000)
     vi.useRealTimers()
 
-    expect(dublê.pedir).toHaveBeenCalledWith('p-1', 'r-1', {
+    expect(dublê.comentarPublico).toHaveBeenCalledWith('p-1', 'r-1', {
       Body: 'Em qual navegador isso aconteceu?',
-      ReplyToPublicId: null,
     })
-    expect(dublê.comentarPublico).not.toHaveBeenCalled()
-    // Sem fechar e abrir o card: a conversa e relida, e a pergunta esta nos dois lugares.
+    // Sem fechar e abrir o card: ele e a conversa sao relidos, e a espera diz o que foi perguntado.
     const bloco = (await screen.findByText('Esperando quem relatou')).closest(
       'section',
     ) as HTMLElement
     await waitFor(() => expect(within(bloco).getByText('Pergunta:')).toBeTruthy())
     expect(bloco.textContent).toContain('Pergunta: Em qual navegador isso aconteceu?')
     expect(screen.getAllByText('Em qual navegador isso aconteceu?')).toHaveLength(2)
-    expect(dublê.comentarios).toHaveBeenCalledTimes(2)
-    // Pergunta feita, nao se pergunta de novo: a conversa diz de quem e a vez; encerrar continua.
-    expect(screen.queryByRole('button', { name: 'Perguntar a quem relatou' })).toBeNull()
-    expect(
-      screen.getByText('A pergunta está com quem relatou, e a resposta chega aqui'),
-    ).toBeTruthy()
+    // A vez e de quem relatou: a conversa diz isso, e o campo e o encerrar continuam.
+    expect(screen.getByText('Quem relatou já pode responder, e a resposta chega aqui')).toBeTruthy()
+    expect(caixaDeFora()).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Encerrar relato…' })).toBeTruthy()
   })
 
@@ -411,50 +405,64 @@ describe('as saidas do relato aberto', () => {
     expect(dublê.mover).not.toHaveBeenCalled()
   })
 
-  it('arquivado, ou ja encerrado, nao oferece encerrar nem perguntar', async () => {
+  it('arquivado, ou ja encerrado, nao oferece encerrar, e a conversa diz o que vale nele', async () => {
     const arquivado = relato({ ArchivedAt: '2026-10-05T12:00:00.000Z' })
-    dublê.abrir.mockResolvedValue(aberto(arquivado, { CanAskInfo: true }))
+    dublê.abrir.mockResolvedValue(aberto(arquivado, { CanWriteToReporter: false }))
     montar({ resumo: arquivado })
     await screen.findByRole('button', { name: 'Desarquivar' })
     expect(screen.queryByRole('button', { name: 'Encerrar relato…' })).toBeNull()
     fireEvent.click(screen.getByRole('tab', { name: /Para quem relatou/ }))
-    expect(screen.queryByRole('button', { name: 'Perguntar a quem relatou' })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Para quem relatou' })).toBeNull()
+    expect(screen.getByText('Para escrever a quem relatou, desarquive o relato')).toBeTruthy()
     cleanup()
 
     const noFeito = relato({ StatePublicId: 's-3', StateName: 'Feito', Closed: true })
-    dublê.abrir.mockResolvedValue(aberto(noFeito, { Closure: encerramento(), CanAskInfo: true }))
+    dublê.abrir.mockResolvedValue(aberto(noFeito, { Closure: encerramento() }))
     montar({ resumo: noFeito })
     await screen.findByRole('heading', { name: 'Encerrado' })
     expect(screen.queryByRole('button', { name: 'Encerrar relato…' })).toBeNull()
-    // Encerrado ainda se escreve a quem relatou, mas nao se pergunta mais.
+    // Encerrado ainda se escreve a quem relatou, e a resposta dela e confirmar ou reabrir.
     caixaDeFora()
-    expect(screen.queryByRole('button', { name: 'Perguntar a quem relatou' })).toBeNull()
+    expect(
+      screen.getByText('Encerrado, quem relatou responde confirmando ou reabrindo'),
+    ).toBeTruthy()
   })
 
-  it('a pergunta recusada volta ao campo, com o motivo, e nao vira comentario', async () => {
-    dublê.abrir.mockResolvedValue(aberto(relato(), { CanAskInfo: true }))
-    dublê.pedir.mockRejectedValue(new PanelError('Quem relatou nao aceita perguntas.', 409))
+  it('a mensagem recusada volta ao campo, com o motivo', async () => {
+    dublê.comentarPublico.mockRejectedValue(
+      new PanelError('Este projeto nao conversa com quem relatou.', 403),
+    )
     montar()
     await detalheNaTela()
 
     fireEvent.change(caixaDeFora(), { target: { value: 'Em qual navegador?' } })
     vi.useFakeTimers()
-    fireEvent.click(screen.getByRole('button', { name: 'Perguntar a quem relatou' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Escrever para quem relatou' }))
     await passar(5000)
 
-    expect(dublê.pedir).toHaveBeenCalledTimes(1)
-    expect(dublê.comentarPublico).not.toHaveBeenCalled()
+    expect(dublê.comentarPublico).toHaveBeenCalledTimes(1)
     expect(caixaDeFora().value).toBe('Em qual navegador?')
-    expect(screen.getByText(/aceita perguntas\./)).toBeTruthy()
+    expect(screen.getByText('Este projeto não conversa com quem relatou.')).toBeTruthy()
   })
 
-  it('sem poder perguntar, so o encerrar, com a frase dele, e a conversa sem o Perguntar', async () => {
-    montar()
-    await detalheNaTela()
-    expect(screen.getByText('Encerrar pede um motivo, que é o que quem relatou lê')).toBeTruthy()
-    caixaDeFora()
-    expect(screen.queryByRole('button', { name: 'Perguntar a quem relatou' })).toBeNull()
-    expect(screen.getByText('Quem relatou lê na página de acompanhamento')).toBeTruthy()
+  it('sem o sim de quem relatou, ou com o projeto sem conversa, a conversa so le e diz por que', async () => {
+    const casos = [
+      [false, 'Quem relatou preferiu não receber perguntas'],
+      [null, 'Quem relatou não foi perguntado se responde'],
+      [true, 'Este projeto não conversa com quem relatou'],
+    ] as const
+    for (const [aceita, frase] of casos) {
+      const resumo = relato({ AcceptsQuestions: aceita })
+      dublê.abrir.mockResolvedValue(aberto(resumo, { CanWriteToReporter: false }))
+      montar({ resumo })
+      await detalheNaTela()
+      expect(screen.getByText('Encerrar pede um motivo, que é o que quem relatou lê')).toBeTruthy()
+      fireEvent.click(screen.getByRole('tab', { name: /Para quem relatou/ }))
+      expect(screen.queryByRole('textbox', { name: 'Para quem relatou' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Escrever para quem relatou' })).toBeNull()
+      expect(screen.getByText(frase)).toBeTruthy()
+      cleanup()
+    }
   })
 })
 

@@ -281,12 +281,10 @@ public class PublicReportsController : BaseController
     /// navegador novo não tem os links de cada relato, e sem isto veria uma lista
     /// que não abre nada.
     ///
-    /// **Lê, e não age.** O código prova que o relato é dela; o link é que dá poder
-    /// sobre ele — confirmar, reabrir e responder chegam desligados, porque hoje
-    /// essas três rotas só aceitam o token do link. Os arquivos do relato se leem
-    /// pela mesma porta, em `by-code/attachments`. `TrackingCodeCanAct` continua
-    /// gravado, e é ignorado aqui até elas aceitarem o código: obedecê-lo mostraria
-    /// botões que a própria API recusaria.
+    /// **Lê e age.** O código prova que o relato é dela, como o link: responder,
+    /// confirmar e reabrir aceitam o código. Os arquivos do relato se leem pela mesma
+    /// porta, em `by-code/attachments`; anexar continua pedindo o link.
+    /// `TrackingCodeCanAct` continua gravado e ignorado.
     ///
     /// **Uma recusa só, para todos os enganos.** Código em branco, código que não
     /// existe, protocolo que não existe e protocolo que é de outra pessoa recebem a
@@ -354,9 +352,9 @@ public class PublicReportsController : BaseController
 
     /// <summary>Abre um relato da lista pessoal, pela identidade do sistema do cliente.</summary>
     /// <remarks>
-    /// **Lê, e não age.** A identidade prova que o relato é dela; o link é que dá poder
-    /// sobre ele — confirmar, reabrir e responder chegam desligados, como pelo código. Os
-    /// arquivos do relato se leem pela mesma porta, em `by-identity/attachments`.
+    /// **Lê e age.** A identidade prova que o relato é dela, como o link: responder,
+    /// confirmar e reabrir aceitam o crachá, como pelo código. Os arquivos do relato se
+    /// leem pela mesma porta, em `by-identity/attachments`; anexar continua pedindo o link.
     ///
     /// **Uma recusa só, para todos os enganos.** Token em branco ou que não confere,
     /// projeto que não usa o modo, protocolo que não existe e protocolo de outra pessoa
@@ -499,11 +497,12 @@ public class PublicReportsController : BaseController
         }
     }
 
-    /// <summary>Quem relatou responde a pergunta da equipe.</summary>
+    /// <summary>Quem relatou responde a mensagem da equipe.</summary>
     /// <remarks>
     /// **Só enquanto há pedido aberto.** Sem a pergunta do outro lado, esta rota
     /// viraria uma caixa de entrada sem dono e sem moderação — e moderação ficou de
-    /// fora de propósito. Relato sem pedido aberto recebe 409.
+    /// fora de propósito. Relato sem pedido aberto recebe 409. O pedido nasce da
+    /// mensagem da equipe na conversa com quem relatou (`comments/public` no painel).
     ///
     /// A resposta entra na **mesma tabela** do que a equipe escreve, com o autor
     /// nulo: é o que faz a conversa ser uma lista só, em ordem, e é o que "a
@@ -513,13 +512,15 @@ public class PublicReportsController : BaseController
     /// encerrar o relato não é cancelada — ao chegar, ela não encontra pedido
     /// aberto e se descarta, pela mesma propriedade da espera.
     ///
-    /// As duas credenciais são as mesmas da consulta, com a mesma recusa única.
+    /// **Por qualquer porta que prove que o relato é dela**, como confirmar e reabrir:
+    /// o token do link, a chave com o código pessoal, ou a chave com o crachá, com a
+    /// mesma recusa única.
     /// </remarks>
-    /// <param name="dto">Protocolo, token e a resposta.</param>
+    /// <param name="dto">Protocolo, uma das credenciais e a resposta.</param>
     /// <param name="cancellationToken"></param>
     /// <response code="200">O relato, com a resposta na conversa.</response>
     /// <response code="400">Resposta em branco ou longa demais.</response>
-    /// <response code="404">Link incompleto, protocolo desconhecido, ou token que não é deste relato.</response>
+    /// <response code="404">Credencial incompleta, protocolo desconhecido, ou credencial que não é deste relato.</response>
     /// <response code="409">Não há nenhuma pergunta aberta neste relato.</response>
     [HttpPost("reply")]
     [Consumes("application/json")]
@@ -755,8 +756,8 @@ public class PublicReportsController : BaseController
     /// relato pela lista pessoal — num navegador novo, sem o link — vê os prints que
     /// mandou ao relatar, ao responder e ao reabrir, cada um no seu lugar.
     ///
-    /// **Lê, e não age.** O código prova que o relato é dela; o link é que dá poder
-    /// sobre ele. Anexar, confirmar, reabrir e responder continuam pedindo o token.
+    /// **Só lê.** Esta rota lista os arquivos; responder, confirmar e reabrir aceitam o
+    /// código nas rotas deles, e anexar continua pedindo o token.
     ///
     /// **Uma recusa só, para todos os enganos**, a mesma de `by-code/open`: código em
     /// branco, código que não existe, protocolo que não existe, protocolo de outra

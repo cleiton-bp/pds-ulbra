@@ -253,6 +253,15 @@ public class ReportCommentsController : BaseController
     ///
     /// **Quem relatou lê**, na página de acompanhamento: o que se escreve aqui sai da
     /// empresa.
+    ///
+    /// **A mensagem pede resposta.** Com o relato aberto e sem pedido aberto, ela abre o
+    /// pedido de informação: quem relatou ganha onde responder, e os dois prazos do
+    /// projeto começam a contar. Com um pedido já aberto, só entra na conversa. Encerrado,
+    /// não abre: quem relatou responde confirmando ou reabrindo.
+    ///
+    /// **Só com o sim de quem relatou.** Se a pessoa marcou que não quer perguntas, se o
+    /// relato entrou antes dessa pergunta, ou se o projeto não conversa com quem relatou,
+    /// a conversa fica só para ler e esta rota recusa com 403.
     /// </remarks>
     /// <param name="publicId">Identificador público do projeto.</param>
     /// <param name="reportPublicId">Identificador público do relato.</param>
@@ -260,12 +269,16 @@ public class ReportCommentsController : BaseController
     /// <param name="cancellationToken"></param>
     /// <response code="200">Comentário escrito.</response>
     /// <response code="400">Texto em branco ou comprido demais.</response>
+    /// <response code="403">A conversa com quem relatou está fechada neste relato.</response>
     /// <response code="404">Relato ou projeto não existe, ou a pessoa não está no projeto.</response>
+    /// <response code="409">Card do time, ou relato arquivado.</response>
     [HttpPost("public")]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(ApiResponse<PublicCommentViewModel>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> AddPublic(Guid publicId, Guid reportPublicId, [FromBody] CreatePublicCommentDto dto, CancellationToken cancellationToken)
     {
         try

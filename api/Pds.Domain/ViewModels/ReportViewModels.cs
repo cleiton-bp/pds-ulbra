@@ -492,12 +492,23 @@ public record ReportContextViewModel(string Key, string? Value);
 /// </param>
 /// <param name="InfoRequest">O pedido de informacao aberto, ou nulo quando nao ha.</param>
 /// <param name="CanAskInfo">
-/// Da para devolver este relato pedindo informacao, <b>agora</b>.
+/// A proxima mensagem do time para quem relatou abre um pedido de informacao, <b>agora</b>:
+/// pede resposta e comeca a contar os prazos.
 ///
 /// <para><b>E a conclusao, e nao a configuracao.</b> Falso pode ser o projeto com o
 /// recurso desligado, o relato ja encerrado, o pedido ja aberto, ou — o caso que
 /// importa — quem escreveu <b>nao ter aceitado responder duvidas</b>. A tela diz
 /// qual dos casos e, lendo o que ja tem em maos.</para>
+/// </param>
+/// <param name="CanWriteToReporter">
+/// O time pode escrever para quem relatou neste relato: o projeto conversa com quem
+/// relatou, a pessoa aceitou perguntas, e o relato nao esta arquivado.
+///
+/// <para><b>Falso deixa a conversa so para ler</b>, e a tela diz o motivo pelo que ja tem
+/// em maos: arquivado, quem relatou recusou perguntas (<c>AcceptsQuestions</c> falso), o
+/// relato entrou antes da pergunta (nulo), ou o projeto nao conversa com quem relatou.
+/// Encerrado continua verdadeiro: o time ainda escreve, e quem relatou responde
+/// confirmando ou reabrindo.</para>
 /// </param>
 /// <param name="Contexts">O que veio junto, em ordem de chave.</param>
 /// <param name="ModerationState">
@@ -580,6 +591,7 @@ public record ReportDetailViewModel(
     ReportClosureViewModel? Closure,
     ReportInfoRequestViewModel? InfoRequest,
     bool CanAskInfo,
+    bool CanWriteToReporter,
     ReportModerationStateEnum ModerationState,
     IReadOnlyList<ReportContextViewModel> Contexts,
     IReadOnlyList<ReportReopeningViewModel> Reopenings,

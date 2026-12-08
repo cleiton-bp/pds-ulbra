@@ -39,8 +39,8 @@ public class CycleSettingsDto
 
     /// <summary>
     /// Se quem chega pelo codigo pessoal tambem confirma e reabre, ou se as duas
-    /// acoes exigem o link. <b>Gravado e ignorado</b> ate confirmar, reabrir e
-    /// responder aceitarem o codigo.
+    /// acoes exigem o link. <b>Gravado e ignorado</b>: responder, confirmar e reabrir
+    /// ja valem pelo codigo pessoal.
     /// </summary>
     public bool? TrackingCodeCanAct { get; set; }
 

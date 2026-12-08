@@ -845,7 +845,7 @@ describe('a conversa sobre o relato', () => {
 
     render(<TrackingPage />)
 
-    expect(await screen.findByText('A equipe precisa de uma informação sua')).toBeTruthy()
+    expect(await screen.findByText('A equipe espera a sua resposta')).toBeTruthy()
     expect(screen.getByText(/Em qual navegador isso aconteceu/)).toBeTruthy()
     // **Não é ameaça.** Sem esta frase, quem não conseguiu responder a tempo acha
     // que perdeu o assunto — e o produto existe justamente para quem foi esquecido.
@@ -955,9 +955,9 @@ describe('a conversa sobre o relato', () => {
     )
   })
 
-  // Pelo codigo pessoal a pagina so mostra: responder pede o link de quando a pessoa
-  // relatou. Prometer reabrir "por esta pagina" seria prometer o que ali nao ha.
-  it('pelo código pessoal, o pedido diz como responder, e não promete reabrir por aqui', async () => {
+  // A resposta vale por qualquer porta, como confirmar e reabrir: aberta pela lista
+  // pessoal, ela vai com a chave e o codigo, e o link de quando relatou nao faz falta.
+  it('pelo código pessoal, responder também vale, e vai com a chave e o código', async () => {
     dublê.abrirPorCodigo.mockResolvedValue({
       ...relato,
       Conversation: [fala('m-1', false, 'Em qual navegador?')],
@@ -966,15 +966,37 @@ describe('a conversa sobre o relato', () => {
         CloseAt: '2026-10-02T12:00:00.000Z',
         IsWarning: false,
       },
+      CanReply: true,
+    })
+    dublê.responder.mockResolvedValue({
+      ...relato,
+      Conversation: [
+        fala('m-1', false, 'Em qual navegador?'),
+        fala('m-2', true, 'No Chrome do celular.'),
+      ],
+      InfoRequest: null,
       CanReply: false,
     })
     abrirEm('/tracking.html?c=7K2M-9QXP-4TRV&k=pk_DEMO#p=H7QK-3M2X-P9WD')
 
     render(<TrackingPage />)
 
-    expect(await screen.findByText(/abra o link que você recebeu ao relatar/)).toBeTruthy()
-    expect(screen.queryByText(/reabrir por esta página/)).toBeNull()
-    expect(screen.queryByRole('textbox', { name: 'A sua resposta' })).toBeNull()
+    expect(await screen.findByText('A equipe espera a sua resposta')).toBeTruthy()
+    expect(screen.getByText(/poderá reabrir por esta página depois/)).toBeTruthy()
+    fireEvent.change(screen.getByRole('textbox', { name: 'A sua resposta' }), {
+      target: { value: 'No Chrome do celular.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Responder' }))
+
+    await waitFor(() =>
+      expect(dublê.responder).toHaveBeenCalledWith({
+        TrackingCode: '7K2M-9QXP-4TRV',
+        Key: 'pk_DEMO',
+        ReporterCode: 'H7QK-3M2X-P9WD',
+        Body: 'No Chrome do celular.',
+      }),
+    )
+    expect(await screen.findByText('No Chrome do celular.')).toBeTruthy()
   })
 
   it('sem pergunta aberta, a conversa aparece mas não dá para escrever', async () => {

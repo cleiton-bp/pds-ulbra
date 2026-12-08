@@ -31,11 +31,18 @@ public class ReportCommentService : IReportCommentService
     /// <summary>A conversa muda o contador da frente do card e o card aberto dos outros.</summary>
     private readonly IWorkNotifier _notifier;
 
-    public ReportCommentService(IUnitOfWork unitOfWork, IAccountContext accountContext, IWorkNotifier notifier)
+    /// <summary>
+    /// O fim do prazo do pedido que a mensagem para quem relatou abre. Ver
+    /// <see cref="InfoRequests"/>.
+    /// </summary>
+    private readonly IDelayedScheduler _scheduler;
+
+    public ReportCommentService(IUnitOfWork unitOfWork, IAccountContext accountContext, IWorkNotifier notifier, IDelayedScheduler scheduler)
     {
         _unitOfWork = unitOfWork;
         _accountContext = accountContext;
         _notifier = notifier;
+        _scheduler = scheduler;
     }
 
     /// <summary>O maior pedaco que uma leitura da conversa devolve.</summary>
@@ -306,17 +313,25 @@ public class ReportCommentService : IReportCommentService
     public async Task<PublicCommentViewModel> AddPublicAsync(Guid projectPublicId, Guid reportPublicId, CreatePublicCommentDto dto, CancellationToken cancellationToken = default)
     {
         var report = await RequireReportAsync(projectPublicId, reportPublicId, cancellationToken);
+        var regras = await _unitOfWork.ProjectCycleSettings.GetByProjectAsync(report.ProjectId, cancellationToken);
 
         // O comentario publico e escrito para quem relatou. O card do time nao tem
         // essa pessoa — e um texto gravado aqui seria uma conversa sem ninguem do
         // outro lado.
         if (report.Kind == CardKindEnum.Team)
-            throw new ConflictException("O card do time nao tem quem relatou para ler este comentario.");
+            throw new ConflictException(InfoRequests.RefusalToWrite(report, regras));
 
         // Arquivado se le e se comenta entre o time; escrever para fora e mexer no
         // relato, e isso pede desarquivar antes.
         if (report.ArchivedAt is not null)
-            throw new ConflictException("Desarquive o relato para escrever a quem relatou.");
+            throw new ConflictException(InfoRequests.RefusalToWrite(report, regras));
+
+        // **Sem o sim de quem relatou, a conversa fica fechada.** Toda mensagem pede
+        // resposta e conta prazo (ver InfoRequests), e o painel ja mostra a conversa so
+        // para ler, com o motivo.
+        if (!InfoRequests.CanWriteToReporter(report, regras))
+            throw new ForbiddenException(InfoRequests.RefusalToWrite(report, regras));
+
         var body = RequireBody(dto.Body, ReportPublicComment.MaxBodyLength);
         var userId = RequireUserId();
 
@@ -335,12 +350,32 @@ public class ReportCommentService : IReportCommentService
         };
 
         await _unitOfWork.ReportPublicComments.AddAsync(comment, cancellationToken);
-        await AddEventAsync(report, userId, EventTypeEnum.ReportPublicCommented, cancellationToken);
-        await _unitOfWork.CommitAsync(cancellationToken);
-
-        await _notifier.CardChangedAsync(reportPublicId);
 
         var user = await _unitOfWork.Users.GetByIdAsync(userId, cancellationToken);
+
+        // **A mensagem pede resposta.** Sem pedido aberto, e com o relato ainda aberto, ela
+        // abre um: e o pedido aberto que da a quem relatou onde responder, e e ele que conta
+        // os prazos. Com um pedido ja aberto, a mensagem so entra na conversa, e o prazo
+        // segue o da primeira. Encerrado, nao abre: quem relatou responde confirmando ou
+        // reabrindo. O evento e um so, o do pedido, como na rota propria dele.
+        var agora = DateTime.UtcNow;
+        var fechamento = await _unitOfWork.ReportClosures.FindCurrentAsync(report.Id, cancellationToken);
+        var aberto = fechamento is null
+            ? await _unitOfWork.ReportInfoRequests.FindOpenAsync(report.Id, cancellationToken)
+            : null;
+        var pedido = fechamento is null && aberto is null && user is not null
+            ? await InfoRequests.OpenAsync(_unitOfWork, report, user, regras, agora, cancellationToken)
+            : null;
+
+        if (pedido is null)
+            await AddEventAsync(report, userId, EventTypeEnum.ReportPublicCommented, cancellationToken);
+
+        await _unitOfWork.CommitAsync(cancellationToken);
+
+        if (pedido is not null)
+            await InfoRequests.ScheduleExpiryAsync(_scheduler, report, pedido, agora, cancellationToken);
+
+        await _notifier.CardChangedAsync(reportPublicId);
 
         // Do time: esta rota e a do painel, e quem escreve por ela e sempre do time. A
         // resposta de quem relatou entra por outra porta, sem sessao.

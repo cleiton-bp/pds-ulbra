@@ -98,8 +98,8 @@ export function TrackingReport({
     // **Tres credenciais levam a esta pagina, e elas nao valem o mesmo.** O token
     // veio no link que a pessoa recebeu ao relatar, e da poder sobre o relato. O
     // codigo pessoal, ou o cracha do site, veio da lista dela e prova que o relato e
-    // dela: com ele, ela confirma com nota e reabre, mas responder e anexar so aceitam
-    // o token do link. Quem decide isso e a API; aqui so muda por onde se pergunta.
+    // dela: com ele, ela responde ao time, confirma com nota e reabre, mas anexar so
+    // aceita o token do link. Quem decide isso e a API; aqui so muda por onde se pergunta.
     const peloToken = token.length > 0
     const peloCodigo = key.length > 0 && reporterCode.length > 0
     const pelaIdentidade = key.length > 0 && identityToken.length > 0
@@ -408,6 +408,7 @@ function Relato({
         relato={relato}
         protocolo={code}
         token={token}
+        pessoal={pessoal}
         aoResponder={aoResponder}
         media={midia.paraResposta}
         anexosPorFala={porFala}

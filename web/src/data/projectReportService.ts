@@ -1,6 +1,5 @@
 import type {
   ArchiveCardRequest,
-  AskInfoRequest,
   BlockedOriginReportsRequest,
   BlockedOriginReportsResultViewModel,
   CardLinkViewModel,
@@ -433,21 +432,6 @@ export interface ProjectReportService {
     publicId: string,
     reportPublicId: string,
     request: CloseReportRequest,
-  ): Promise<ReportDetailViewModel>
-
-  /**
-   * Devolve o relato pedindo informacao, em vez de encerrar.
-   *
-   * **"Nao reproduzi" e "nao vamos fazer" sao decisoes opostas**, e chegando iguais
-   * do outro lado a pessoa entende que acabou e para de responder. Este metodo e o
-   * primeiro; o outro e `closeReport`.
-   *
-   * Devolve o relato **aberto**: quem chamou esta com o dialogo na tela.
-   */
-  askInfo(
-    publicId: string,
-    reportPublicId: string,
-    request: AskInfoRequest,
   ): Promise<ReportDetailViewModel>
 
   /**

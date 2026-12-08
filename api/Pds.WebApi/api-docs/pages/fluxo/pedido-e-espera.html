@@ -1,10 +1,10 @@
 <h2>Pedido de informação e a espera</h2>
-<p class="lead">Quando falta contexto, o time pergunta em vez de encerrar.</p>
+<p class="lead">Quando falta contexto, o time escreve a quem relatou em vez de encerrar.</p>
 
 <div class="resumo">
   <strong>Em resumo</strong>
   <ul>
-    <li>A pergunta vira um comentário público, com prazo para aviso e para encerrar.</li>
+    <li>A mensagem do time na conversa com quem relatou abre a vez dela de responder, com prazo para aviso e para encerrar.</li>
     <li>Sem resposta até o prazo, o relato encerra como <code>no_answer</code> e continua reabrível.</li>
     <li>Com espera configurada, quem relatou só vê a mudança de etapa depois de um tempo.</li>
   </ul>
@@ -13,21 +13,23 @@
 <h2>Pedir informação</h2>
 
 <ol>
-  <li>No card aberto, em qualquer coluna, escreva a pergunta na conversa <strong>Para quem relatou</strong>.</li>
-  <li>Clique em <strong>Perguntar</strong>, ao lado de <strong>Enviar</strong>. Como toda fala para quem relatou, ela espera 5 segundos com <strong>Desfazer</strong> e então sai:</li>
+  <li>No card aberto, em qualquer coluna, escreva na conversa <strong>Para quem relatou</strong>.</li>
+  <li>Clique em <strong>Enviar</strong>, o único botão da conversa. Como toda fala para quem relatou, ela espera 5 segundos com <strong>Desfazer</strong> e então sai:</li>
 </ol>
 
-<pre><code>POST /projects/2be49b28-.../reports/9f1c.../info-request
+<pre><code>POST /projects/2be49b28-.../reports/9f1c.../comments/public
 { "Body": "Em qual navegador isso aconteceu?" }</code></pre>
 
-<p><strong>Enviar só avisa, e Perguntar pede resposta.</strong> Só a pergunta abre, na página de
-acompanhamento, o campo onde a pessoa responde. Para responder a uma mensagem da conversa, a
-pergunta leva <code>ReplyToPublicId</code> com a mensagem citada.</p>
+<p><strong>Toda mensagem pede resposta.</strong> Com o relato sem encerramento e sem pedido aberto,
+a mensagem abre o pedido, e a página de acompanhamento passa a mostrar o campo onde a pessoa
+responde. Com o pedido já aberto, a mensagem só entra na conversa, sem mexer nos prazos. Para
+responder a uma mensagem da conversa, ela leva <code>ReplyToPublicId</code> com a mensagem
+citada.</p>
 
-<p>A pergunta aparece na hora em "Para quem relatou", e <code>report_info_requests</code> guarda o
+<p>A mensagem aparece na hora em "Para quem relatou", e <code>report_info_requests</code> guarda o
 relógio:</p>
 
-<div class="diagram">o time pergunta   →  asked_at, warn_at, close_at gravados
+<div class="diagram">o time escreve    →  asked_at, warn_at, close_at gravados
       ↓
 passa warn_at     →  a pagina muda de tom: "vai encerrar, e da para reabrir depois"
       ↓
@@ -44,9 +46,10 @@ e de quem esta com o card)
 os prints da resposta sobem
 em seguida, com ForReply</div>
 
-<p>A resposta leva só o texto, e os prints sobem depois pela
-<a href="#/fluxo/anexar">mesma sequência de anexar</a>, com <code>ForReply</code>, nos 15 minutos
-seguintes. O anexo na resposta já vem ligado de fábrica.</p>
+<p>Ela responde por qualquer porta da página: o link, o código pessoal ou o crachá. A resposta leva
+só o texto, e os prints sobem depois pela <a href="#/fluxo/anexar">mesma sequência de anexar</a>,
+com <code>ForReply</code>, nos 15 minutos seguintes, e só pelo link. O anexo na resposta já vem
+ligado de fábrica.</p>
 
 <div class="note warn">
   <strong>O primeiro prazo não dispara nada</strong>
@@ -57,8 +60,9 @@ seguintes. O anexo na resposta já vem ligado de fábrica.</p>
 
 <div class="note why">
   <strong>Só se quem relatou aceitou responder dúvidas</strong>
-  <p>Sem o sim, a rota é recusada e o painel diz o motivo. Nulo é o relato anterior à pergunta:
-  vale como não, mas a tela não diz que ela recusou.</p>
+  <p>Sem o sim, a conversa com quem relatou fica só para ler, a rota recusa a mensagem e o painel
+  diz o motivo. Nulo é o relato anterior à pergunta: vale como não, mas a tela não diz que ela
+  recusou. Com o pedido desligado no projeto, a conversa também fica só para ler.</p>
 </div>
 
 <h2>A espera antes de quem relatou ver</h2>
@@ -93,8 +97,8 @@ então desfazer não precisa cancelar nada, e mensagem repetida não faz dano.</
 </details>
 
 <div class="note todo">
-  <strong>O que falta aqui</strong>
-  <p>Confirmar e reabrir já aceitam o código pessoal e o crachá. <code>tracking_code_can_act</code>
-  segue gravado, escondido na tela e ignorado pela API, e fazer responder aceitar o código é
-  <strong>Adiado</strong>.</p>
+  <strong>Uma configuração guardada que a API ignora</strong>
+  <p>Confirmar, reabrir e responder aceitam o código pessoal e o crachá, e
+  <code>tracking_code_can_act</code> segue gravado, escondido na tela e ignorado pela API. Anexar
+  continua só pelo link, por ser a única rota pública que gera custo.</p>
 </div>

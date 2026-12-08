@@ -77,14 +77,11 @@ const ESTILOS: Record<SatisfactionStyle, string> = {
 
 /**
  * **"O codigo sozinho tambem confirma e reabre" esta escondida, e nao removida.**
- * Desde 26/11/2026 confirmar e reabrir aceitam o codigo e o cracha sempre, porque o
- * retorno sobre o encerramento e de quem relatou por qualquer caminho. O que a regra
- * ainda decidiria e so responder a pergunta do time pelo codigo, que segue so pelo
- * link. Ate la o valor salvo segue intacto no rascunho, como o das regras sem tela.
- *
- * **Volta junto com `ActionsAcceptReporterCode`, no `ReportService` da API.** Ate
- * la a API ignora o valor salvo — ligar so esta constante desenharia um controle que
- * nao muda nada.
+ * Desde 07/12/2026 confirmar, reabrir e responder ao time aceitam o codigo e o cracha
+ * sempre, porque o retorno de quem relatou vale por qualquer caminho, e a regra nao
+ * decide mais nada. O valor salvo segue intacto no rascunho, como o das regras sem
+ * tela, e a API guarda sem usar: ligar esta constante desenharia um controle que nao
+ * muda nada.
  */
 const MOSTRAR_REGRA_DO_CODIGO = false
 
@@ -649,11 +646,11 @@ function InfoRequestFields({ draft, change }: { draft: CycleSettingsViewModel; c
         marcado={draft.InfoRequestEnabled}
         id="pedir-informacao"
         titulo="O time pode pedir informação a quem relatou"
-        explicacao="Em vez de encerrar, o time manda uma pergunta, e a pessoa responde na página de acompanhamento do relato."
+        explicacao="O time escreve na conversa Para quem relatou, no card, e a pessoa responde na página de acompanhamento do relato."
         aoTrocar={(InfoRequestEnabled) => change({ InfoRequestEnabled })}
       />
-      {/* A condicao vem antes dos prazos: descobrir depois, ao nao achar o Perguntar na
-          conversa, faz parecer defeito. O texto entre aspas e o da caixinha do formulario. */}
+      {/* A condicao vem antes dos prazos: descobrir depois, ao achar a conversa so para
+          ler, faz parecer defeito. O texto entre aspas e o da caixinha do formulario. */}
       <Hint className="mt-1 ml-6 text-caption">
         Só vale para quem marcou, no formulário, “Pode me perguntar algo sobre isto, se precisarem”.
       </Hint>
@@ -680,7 +677,7 @@ function InfoRequestFields({ draft, change }: { draft: CycleSettingsViewModel; c
 
           <p className="text-caption text-fg leading-relaxed">
             No total, {dias(draft.InfoRequestWarnDays + draft.InfoRequestCloseDays)} entre a
-            pergunta e o encerramento.
+            mensagem do time e o encerramento.
           </p>
         </div>
       )}
@@ -690,11 +687,12 @@ function InfoRequestFields({ draft, change }: { draft: CycleSettingsViewModel; c
           Use quando falta algo para entender o problema, como um passo a passo ou um print, em vez
           de encerrar como “Não será feito”.
         </p>
-        <p>
-          O botão Perguntar fica na conversa Para quem relatou, ao lado de Enviar, e só ele abre
-          onde a pessoa responde.
-        </p>
+        <p>Ao enviar uma mensagem na conversa Para quem relatou, a pessoa ganha onde responder.</p>
         <p>Quando a pessoa responde, a resposta chega ao card e os prazos param de contar.</p>
+        <p>
+          Desligado, ou para quem não marcou a caixinha, a conversa Para quem relatou fica só para
+          ler.
+        </p>
       </HowItWorks>
     </div>
   )

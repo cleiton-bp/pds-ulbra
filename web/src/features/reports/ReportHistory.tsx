@@ -581,7 +581,11 @@ function descrever(entrada: ReportHistoryEntryViewModel): Omit<Linha, 'entrada'>
     // Perguntar e devolver, e nao recusar: a frase diz de quem e a vez. Usa o nome do
     // botao da conversa, para o historico e a tela falarem a mesma lingua.
     case 'ReportInfoRequested':
-      return doTimeOu('perguntou a quem relatou', 'Devolvido com uma pergunta', 'comentario')
+      return doTimeOu(
+        'escreveu para quem relatou e espera a resposta',
+        'Esperando a resposta de quem relatou',
+        'comentario',
+      )
     case 'ReportReplied':
       return frase('Quem relatou respondeu', 'comentario')
     // "Desfez o encerramento", e nao "reabriu": reabrir e quem relatou dizendo que continua.

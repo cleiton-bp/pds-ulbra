@@ -406,11 +406,12 @@ public class ReportsController : BaseController
     /// reproduzi" **não encerra**: abre um pedido, que diz *o que* falta.
     ///
     /// O texto vira um **comentário público**: a conversa acontece pelo próprio
-    /// relato, e a pessoa responde por lá, pelo link que ela já tem.
+    /// relato, e a pessoa responde por lá, pelo link, pelo código pessoal ou pelo crachá.
+    /// A pergunta pode citar uma mensagem dessa conversa (`ReplyToPublicId`).
     ///
-    /// No painel, é o **Perguntar** da conversa com quem relatou: a pergunta pode citar
-    /// uma mensagem dessa conversa (`ReplyToPublicId`), como o comentário comum. Só a
-    /// pergunta abre a caixa de resposta do outro lado; o comentário comum só se lê.
+    /// **O painel não usa esta rota.** Lá, a mensagem do time na conversa com quem
+    /// relatou (`comments/public`) já abre o pedido, com os mesmos prazos; esta continua
+    /// para quem integra pela API.
     ///
     /// **Recusado com 403 quando quem escreveu não aceitou responder dúvidas** — e
     /// também quando o relato entrou antes de a pergunta existir. Prometer resposta

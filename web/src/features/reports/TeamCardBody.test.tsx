@@ -140,6 +140,7 @@ function aberto(
     Closure: null,
     InfoRequest: null,
     CanAskInfo: false,
+    CanWriteToReporter: false,
     ModerationState: 'Pending',
     Contexts: [],
     Reopenings: [],

@@ -4,6 +4,7 @@ import {
   type PublicAttachmentViewModel,
   type PublicMediaSettingsViewModel,
   type PublicReportViewModel,
+  type ReporterFeedbackCredential,
 } from '@/contracts'
 import { describeError, reportService } from '@/data/publicIndex'
 import { AttachmentEditor } from '@/embed/AttachmentEditor'
@@ -13,6 +14,7 @@ import { AttachmentGallery } from '@/shared/components/AttachmentGallery'
 import { Button } from '@/shared/components/Button'
 import { cn } from '@/shared/lib/cn'
 import { formatDateTime, formatRelative } from '@/shared/lib/datetime'
+import type { PersonalEntry } from '@/shared/lib/tracking'
 import { toGalleryItem } from '@/tracking/TrackingAttachments'
 
 /**
@@ -34,7 +36,12 @@ import { toGalleryItem } from '@/tracking/TrackingAttachments'
  *
  * **Escrever só quando há pergunta aberta.** Canal livre viraria uma caixa de
  * entrada sem dono e sem moderação — e a conversa não passa por moderação, de
- * propósito. A vez volta para a equipe assim que ela responde.
+ * propósito. A mensagem da equipe abre a pergunta, e a vez volta para a equipe assim
+ * que ela responde.
+ *
+ * **Responde por qualquer porta que abriu a página**: o link, o código pessoal ou o
+ * crachá do site. Quem volta pela lista pessoal é a mesma pessoa, e prender a resposta
+ * ao link deixava a pergunta da equipe sem caixa. Anexar continua só pelo link.
  *
  * **A resposta pode levar arquivo, e o arquivo nunca segura a resposta.** O texto é
  * gravado primeiro; os arquivos sobem depois, presos a ela. É o que a equipe mais
@@ -44,6 +51,7 @@ export function ConversationPanel({
   relato,
   protocolo,
   token,
+  pessoal = null,
   aoResponder,
   media = null,
   anexosPorFala = new Map(),
@@ -52,6 +60,11 @@ export function ConversationPanel({
   relato: PublicReportViewModel
   protocolo: string
   token: string
+  /**
+   * A chave e o código, ou a chave e o crachá, de quem abriu pela lista pessoal. Nulo
+   * quando a página veio pelo link.
+   */
+  pessoal?: PersonalEntry | null
   aoResponder: (relato: PublicReportViewModel) => void
   /** O que dá para anexar na resposta. Nulo: a resposta é só texto. */
   media?: PublicMediaSettingsViewModel | null
@@ -68,6 +81,13 @@ export function ConversationPanel({
   /** O fim do envio, para o leitor de tela: a lista sai de cena quando tudo foi. */
   const [avisoDoFim, setAvisoDoFim] = useState('')
   const credenciais = { trackingCode: protocolo, token }
+  // A resposta vai pela porta por onde a página entrou, como a nota e a reabertura.
+  const credencial: ReporterFeedbackCredential =
+    token.length > 0 || !pessoal
+      ? { Token: token }
+      : 'reporterCode' in pessoal
+        ? { Key: pessoal.key, ReporterCode: pessoal.reporterCode }
+        : { Key: pessoal.key, IdentityToken: pessoal.identityToken }
 
   const pedido = relato.InfoRequest
   const escrito = texto.trim()
@@ -111,8 +131,8 @@ export function ConversationPanel({
     try {
       aoResponder(
         await reportService.replyToReport({
+          ...credencial,
           TrackingCode: protocolo,
-          Token: token,
           Body: escrito,
         }),
       )
@@ -141,7 +161,7 @@ export function ConversationPanel({
       )}
     >
       <h2 className={cn('mb-1 font-semibold text-lead', pedido ? 'text-warn-fg' : 'text-fg')}>
-        {pedido ? 'A equipe precisa de uma informação sua' : 'Conversa sobre o seu relato'}
+        {pedido ? 'A equipe espera a sua resposta' : 'Conversa sobre o seu relato'}
       </h2>
 
       {pedido && (
@@ -151,14 +171,9 @@ export function ConversationPanel({
             : 'Se ninguém responder, este relato será encerrado em '}
           <strong className="font-medium">{formatDateTime(pedido.CloseAt)}</strong>.{' '}
           {/* Não é ameaça: encerrado assim continua reabrível, e dizer isso é o que
-              impede a pessoa de achar que perdeu o assunto.
-
-              **Pelo código pessoal, a página só mostra.** Responder e reabrir pedem o
-              link de quando ela relatou — e prometer as duas coisas "por esta página"
-              deixaria a pessoa procurando uma caixa que não existe aqui. */}
-          {relato.CanReply
-            ? 'Mesmo assim, você poderá reabrir por esta página depois.'
-            : 'Para responder, abra o link que você recebeu ao relatar: por aqui dá só para acompanhar.'}
+              impede a pessoa de achar que perdeu o assunto. Vale por qualquer porta:
+              responder e reabrir aceitam o link, o código pessoal e o crachá. */}
+          Mesmo assim, você poderá reabrir por esta página depois.
         </p>
       )}
 
