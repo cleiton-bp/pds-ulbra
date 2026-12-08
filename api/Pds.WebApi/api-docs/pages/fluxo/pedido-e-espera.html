@@ -13,12 +13,16 @@
 <h2>Pedir informação</h2>
 
 <ol>
-  <li>No card aberto, clique em <strong>Pedir informação</strong>, ao lado de <strong>Encerrar relato…</strong>, em qualquer coluna.</li>
-  <li>Escreva a pergunta e envie:</li>
+  <li>No card aberto, em qualquer coluna, escreva a pergunta na conversa <strong>Para quem relatou</strong>.</li>
+  <li>Clique em <strong>Perguntar</strong>, ao lado de <strong>Enviar</strong>. Como toda fala para quem relatou, ela espera 5 segundos com <strong>Desfazer</strong> e então sai:</li>
 </ol>
 
 <pre><code>POST /projects/2be49b28-.../reports/9f1c.../info-request
 { "Body": "Em qual navegador isso aconteceu?" }</code></pre>
+
+<p><strong>Enviar só avisa, e Perguntar pede resposta.</strong> Só a pergunta abre, na página de
+acompanhamento, o campo onde a pessoa responde. Para responder a uma mensagem da conversa, a
+pergunta leva <code>ReplyToPublicId</code> com a mensagem citada.</p>
 
 <p>A pergunta aparece na hora em "Para quem relatou", e <code>report_info_requests</code> guarda o
 relógio:</p>

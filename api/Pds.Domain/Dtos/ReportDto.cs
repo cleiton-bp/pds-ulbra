@@ -406,6 +406,13 @@ public class AskInfoDto
     /// </summary>
     /// <example>Em qual navegador isso aconteceu, e o que aparecia na tela?</example>
     public string? Body { get; set; }
+
+    /// <summary>
+    /// A mensagem da conversa com quem relatou que esta pergunta responde. Nula quando nao
+    /// responde nenhuma. Tem de ser deste mesmo relato. A citacao aparece no painel; quem
+    /// relatou le so o texto.
+    /// </summary>
+    public Guid? ReplyToPublicId { get; set; }
 }
 
 /// <summary>

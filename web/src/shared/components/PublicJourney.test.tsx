@@ -14,8 +14,9 @@ import {
  * do painel dividem — sem elas iguais, a previa mostraria uma coisa e quem relatou
  * veria outra.
  *
- * - **A linha do tempo marca pelo que aconteceu**: anel no passo atual, cheio no que
- *   tem data, vazio no resto — e o "depois" so no atual.
+ * - **A linha do tempo marca onde o relato esta**: anel no passo atual, cheio no que
+ *   vem antes dele, vazio no resto (mesmo o que tem data, no relato que voltou) — e o
+ *   "depois" so no atual.
  * - **So a previa e clicavel**: sem `onSelect`, nenhum botao.
  * - **A confirmacao troca as variaveis e mostra o protocolo.**
  */
@@ -53,6 +54,30 @@ describe('PublicJourney', () => {
     expect(screen.queryByText('Fim.')).toBeNull()
     // Na pagina publica nada e clicavel.
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  // O relato reaberto voltou para "Em análise", mas ja tinha chegado ao "Concluído": o fim
+  // cheio, com data, abaixo do passo atual dizia que ele tinha acabado e recomecado.
+  it('no relato que voltou, o que vem depois do atual falta de novo, sem a data de antes', () => {
+    render(
+      <PublicJourney
+        stages={[
+          passo('Recebido', '2026-12-08T01:34:00.000Z'),
+          passo('Em análise', '2026-12-08T01:39:30.000Z'),
+          passo('Em desenvolvimento', null),
+          passo('Concluído', '2026-12-08T01:39:00.000Z'),
+        ]}
+        currentId="Em análise"
+      />,
+    )
+
+    expect(screen.getAllByLabelText('Já passou por aqui')).toHaveLength(1)
+    expect(screen.getAllByLabelText('Ainda não chegou aqui')).toHaveLength(2)
+    const fim = screen.getByText('Concluído').closest('li') as HTMLElement
+    expect(fim.querySelector('.tabular-nums')).toBeNull()
+    // A linha que desce do passo atual fica apagada ate o fim.
+    const atual = screen.getByText('Em análise').closest('li') as HTMLElement
+    expect(atual.querySelector('.bg-fg-muted.w-px')).toBeNull()
   })
 
   it('sem passo atual, diz que o relato ainda não entrou; vazia, que não há andamento', () => {

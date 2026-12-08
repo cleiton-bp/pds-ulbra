@@ -1713,14 +1713,18 @@ describe('a espera antes de quem relatou ver', () => {
  * **E a distincao que da nome ao passo.** "Nao reproduzi" e "nao vamos fazer" sao
  * decisoes opostas, e chegando iguais do outro lado a pessoa entende que acabou e
  * para de responder — o relato morre por ruido. A tela precisa oferecer as duas
- * saidas **lado a lado**: esconder uma atras da outra e o que faz a primeira chegar
- * como a segunda.
+ * saidas a vista: o "Encerrar relato…" no card, e o "Perguntar" na conversa com quem
+ * relatou, que e onde a pergunta se escreve. A frase debaixo do encerrar aponta para
+ * ele, para a primeira nunca chegar como a segunda.
  *
  * E quem decide se da para devolver e a API, em `CanAskInfo` — que ja e a conclusao
  * de quatro coisas, e nao a configuracao de nenhuma.
  */
 describe('devolver o relato pedindo informação', () => {
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
 
   beforeEach(() => {
     for (const mock of Object.values(dublê)) mock.mockReset()
@@ -1742,11 +1746,18 @@ describe('devolver o relato pedindo informação', () => {
     montar('p-1', '/p/p-1/r-1')
   }
 
+  /** A conversa com quem relatou: a aba dela. */
+  function conversaComQuemRelatou() {
+    fireEvent.click(screen.getByRole('tab', { name: /Para quem relatou/ }))
+  }
+
   it('as duas saídas aparecem juntas quando dá para devolver', async () => {
     aberto({ CanAskInfo: true })
 
-    expect(await screen.findByRole('button', { name: 'Pedir informação' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Encerrar relato…' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Encerrar relato…' })).toBeTruthy()
+    expect(screen.getByText(/e Perguntar, na conversa, devolve o relato sem encerrar/)).toBeTruthy()
+    conversaComQuemRelatou()
+    expect(screen.getByRole('button', { name: 'Perguntar a quem relatou' })).toBeTruthy()
   })
 
   it('e a de devolver some quando a API diz que não dá', async () => {
@@ -1756,10 +1767,11 @@ describe('devolver o relato pedindo informação', () => {
     aberto({ CanAskInfo: false })
 
     await screen.findByRole('button', { name: 'Encerrar relato…' })
-    expect(screen.queryByRole('button', { name: 'Pedir informação' })).toBeNull()
+    conversaComQuemRelatou()
+    expect(screen.queryByRole('button', { name: 'Perguntar a quem relatou' })).toBeNull()
   })
 
-  it('pedir manda o texto, e não encerra nada', async () => {
+  it('perguntar manda o texto, e não encerra nada', async () => {
     aberto({ CanAskInfo: true })
     dublê.pedir.mockResolvedValue({
       ...relato('r-1', 'o botao some'),
@@ -1774,25 +1786,33 @@ describe('devolver o relato pedindo informação', () => {
       Contexts: [],
     })
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Pedir informação' }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'O que você precisa saber' }), {
+    await screen.findByRole('button', { name: 'Encerrar relato…' })
+    conversaComQuemRelatou()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Para quem relatou' }), {
       target: { value: 'Em qual navegador isso aconteceu?' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Pedir' }))
+    // A pergunta espera os 5 s do "Desfazer", como toda fala para quem relatou.
+    vi.useFakeTimers()
+    fireEvent.click(screen.getByRole('button', { name: 'Perguntar a quem relatou' }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000)
+    })
+    vi.useRealTimers()
 
-    await waitFor(() =>
-      expect(dublê.pedir).toHaveBeenCalledWith('p-1', 'r-1', {
-        Body: 'Em qual navegador isso aconteceu?',
-      }),
-    )
+    expect(dublê.pedir).toHaveBeenCalledWith('p-1', 'r-1', {
+      Body: 'Em qual navegador isso aconteceu?',
+      ReplyToPublicId: null,
+    })
     // **O ponto do teste.** Devolver e encerrar sao rotas diferentes porque sao
-    // decisoes diferentes.
+    // decisoes diferentes. E a pergunta nao e um comentario comum: so ela abre a
+    // caixa de resposta de quem relatou.
     expect(dublê.encerrar).not.toHaveBeenCalled()
+    expect(dublê.comentarPublico).not.toHaveBeenCalled()
 
     // E a tela passa a mostrar que a bola esta com quem relatou.
     expect(await screen.findByText('Esperando quem relatou')).toBeTruthy()
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Pedir informação' })).toBeNull(),
+      expect(screen.queryByRole('button', { name: 'Perguntar a quem relatou' })).toBeNull(),
     )
   })
 

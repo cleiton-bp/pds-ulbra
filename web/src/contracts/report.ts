@@ -613,9 +613,14 @@ export interface ReportInfoRequestViewModel {
   CloseAt: string
 }
 
-/** O que falta, escrito para quem relatou. Vira um comentario publico. */
+/**
+ * A pergunta a quem relatou, feita pelo "Perguntar" da conversa. Vira um comentario
+ * publico, e so ela abre a caixa de resposta do outro lado.
+ */
 export interface AskInfoRequest {
   Body: string
+  /** A mensagem da conversa com quem relatou que a pergunta responde, como no comentario. */
+  ReplyToPublicId?: string | null
 }
 
 export interface ReportDetailViewModel extends ReportSummaryViewModel {

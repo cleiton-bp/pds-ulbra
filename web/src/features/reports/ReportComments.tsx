@@ -296,6 +296,11 @@ function unir<T extends { PublicId: string }>(antigas: T[], recentes: T[]): T[] 
  * **O comentario entre o time se corrige e se apaga**, por quem o escreveu: o "@" na
  * pessoa errada e o erro de digitacao nao ficam para sempre. **O de quem relatou nao**
  * — ele sai da empresa; o que ha e a espera com "Desfazer" antes de ele sair.
+ *
+ * **Perguntar mora aqui, ao lado de enviar.** Quem quer saber algo de quem relatou ja
+ * esta escrevendo para ela; um botao em outro canto do card fazia a pergunta virar
+ * comentario comum, e do outro lado a pessoa lia sem ter onde responder. Enviar so
+ * avisa; Perguntar abre a caixa de resposta dela (e o prazo do projeto).
  */
 export function ReportComments({
   projectPublicId,
@@ -305,9 +310,18 @@ export function ReportComments({
   anexosPorFala = new Map(),
   aoExpirar = () => {},
   paraQuemRelatou = 'escrever',
+  aoPerguntar,
+  esperandoResposta = false,
 }: {
   projectPublicId: string
   reportPublicId: string
+  /**
+   * Pergunta a quem relatou, citando a mensagem dada quando houver. **So vem quando da
+   * para perguntar** (a API diz em `CanAskInfo`): sem ele, o botao nem aparece.
+   */
+  aoPerguntar?: (body: string, respondeA?: string) => Promise<void>
+  /** Ha uma pergunta aberta: a caixa diz que a resposta chega por ali. */
+  esperandoResposta?: boolean
   /**
    * O que fazer com a caixa de quem relatou. **O card do time nao tem ninguem do
    * lado de fora**, e a caixa nem aparece; no relato arquivado ela fica para ler, e
@@ -648,8 +662,13 @@ export function ReportComments({
             explicacao={
               paraQuemRelatou === 'ler'
                 ? 'Para escrever a quem relatou, desarquive o relato'
-                : 'Quem relatou lê na página de acompanhamento'
+                : aoPerguntar
+                  ? 'Enviar só avisa quem relatou, e Perguntar abre onde a pessoa responde'
+                  : esperandoResposta
+                    ? 'A pergunta está com quem relatou, e a resposta chega aqui'
+                    : 'Quem relatou lê na página de acompanhamento'
             }
+            aoPerguntar={paraQuemRelatou === 'escrever' ? aoPerguntar : undefined}
             convite="Escreva para quem relatou"
             destaque
             qual="Public"
@@ -737,10 +756,14 @@ interface Comentario {
   } | null
 }
 
-/** A resposta a quem relatou esperando para sair: o texto e a mensagem que ela responde. */
+/**
+ * A resposta a quem relatou esperando para sair: o texto, a mensagem que ela responde e
+ * se e pergunta (sai pela rota que abre a caixa de resposta do outro lado).
+ */
 interface Saindo {
   texto: string
   resposta: Comentario | null
+  pergunta: boolean
 }
 
 /** O texto sem as marcas de mencao: "@Nome", como a pessoa le. */
@@ -761,6 +784,7 @@ function Caixa({
   esperaAntesDeEnviar = false,
   comentarios,
   aoEnviar,
+  aoPerguntar,
   aoCorrigir,
   aoApagar,
   anexosPorFala,
@@ -799,6 +823,11 @@ function Caixa({
   comentarios: Comentario[]
   /** Envia o texto, respondendo a mensagem dada quando houver. */
   aoEnviar: (body: string, respondeA?: string) => Promise<void>
+  /**
+   * So na caixa de quem relatou, e so quando da para perguntar: o mesmo texto sai como
+   * pergunta, pela mesma espera com "Desfazer".
+   */
+  aoPerguntar?: (body: string, respondeA?: string) => Promise<void>
   /** Corrigir e apagar: so na caixa de dentro, e so no comentario de quem le. */
   aoCorrigir?: (id: string, body: string) => Promise<void>
   aoApagar?: (id: string) => Promise<void>
@@ -849,13 +878,25 @@ function Caixa({
     }
   }
 
+  // O que sai depois da espera usa a funcao de agora, e nao a do clique. O ultimo Perguntar
+  // que valeu fica guardado: se o botao sumiu no meio da espera (outra pessoa perguntou
+  // antes), a pergunta sai como pergunta mesmo assim, e a recusa da API volta ao campo.
+  // Virar comentario comum calado tiraria da pessoa a caixa que quem clicou quis abrir.
+  const enviarJa = useRef(aoEnviar)
+  const perguntarJa = useRef(aoPerguntar)
+  useEffect(() => {
+    enviarJa.current = aoEnviar
+    if (aoPerguntar) perguntarJa.current = aoPerguntar
+  })
+
   /** A resposta a quem relatou, depois da espera. A falha devolve o texto (e a citacao) ao campo. */
   async function gravarResposta(saindo: Saindo) {
     setEnviando(true)
     setErro(null)
 
+    const sair = (saindo.pergunta && perguntarJa.current) || enviarJa.current
     try {
-      await aoEnviar(saindo.texto, saindo.resposta?.PublicId)
+      await sair(saindo.texto, saindo.resposta?.PublicId)
     } catch (failure) {
       // O texto volta ao campo: quem escreveu tenta de novo sem reescrever.
       setTexto((agora) => (agora.trim().length === 0 ? saindo.texto : agora))
@@ -882,31 +923,30 @@ function Caixa({
     return () => clearTimeout(espera)
   }, [aSair])
 
-  // Fechar o card com a resposta esperando nao a descarta: ela sai na hora. Quem
-  // clicou em enviar decidiu enviar; a espera e so a chance de desfazer.
-  const enviarJa = useRef(aoEnviar)
-  useEffect(() => {
-    enviarJa.current = aoEnviar
-  })
+  // Fechar o card com a resposta esperando nao a descarta: ela sai na hora, pela mesma
+  // porta (a pergunta como pergunta). Quem clicou decidiu enviar; a espera e so a chance
+  // de desfazer.
   useEffect(
     () => () => {
       const saindo = pendente.current
       if (saindo === null) return
-      enviarJa
-        .current(saindo.texto, saindo.resposta?.PublicId)
-        .catch((falha) => toast.error(describeError(falha)))
+      const sair = (saindo.pergunta && perguntarJa.current) || enviarJa.current
+      sair(saindo.texto, saindo.resposta?.PublicId).catch((falha) =>
+        toast.error(describeError(falha)),
+      )
     },
     [],
   )
 
-  function enviar() {
+  /** Envia o que esta no campo; `pergunta` manda pelo Perguntar, que so existe na caixa de fora. */
+  function enviar(pergunta = false) {
     const escrito = texto.trim()
     if (escrito.length === 0 || enviando || aSair !== null) return
 
     if (esperaAntesDeEnviar) {
       setTexto('')
       setErro(null)
-      setASair({ texto: escrito, resposta: respondendo })
+      setASair({ texto: escrito, resposta: respondendo, pergunta: pergunta && !!aoPerguntar })
       setRespondendo(null)
     } else void gravarAgora(escrito)
   }
@@ -1079,7 +1119,11 @@ function Caixa({
           role="status"
           className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-warn-surface px-2.5 py-1.5 text-detail text-fg"
         >
-          <span>Enviando para quem relatou…</span>
+          <span>
+            {aSair.pergunta
+              ? 'Enviando a pergunta para quem relatou…'
+              : 'Enviando para quem relatou…'}
+          </span>
           <button
             type="button"
             onClick={desfazerEnvio}
@@ -1141,7 +1185,7 @@ function Caixa({
                     if (erro) setErro(null)
                   }}
                   onMention={(pessoa) => setMencionados((antes) => [...antes, pessoa])}
-                  onSubmit={enviar}
+                  onSubmit={() => enviar()}
                   describedBy={dica}
                   maxLength={MAX_COMMENT_LENGTH}
                   disabled={enviando}
@@ -1175,9 +1219,26 @@ function Caixa({
                 />
               )}
             </div>
+            {/* **Perguntar so existe quando da para perguntar**, e some sem deixar buraco:
+                a pergunta aberta, o relato encerrado ou quem nao aceitou responder tiram o
+                botao, e a frase acima da conversa diz o que vale. Enviar continua so
+                avisando. */}
+            {aoPerguntar && (
+              <button
+                type="button"
+                onClick={() => enviar(true)}
+                disabled={texto.trim().length === 0 || enviando || aSair !== null}
+                aria-label="Perguntar a quem relatou"
+                title="Perguntar a quem relatou: a pessoa ganha onde responder"
+                className="flex h-9 flex-none animate-fade-in cursor-pointer items-center gap-1.5 rounded-full border border-warn-border bg-surface-raised px-3 font-medium text-detail text-fg transition-[background-color,color,border-color,transform] duration-150 ease-out enabled:hover:bg-warn-surface enabled:active:scale-[0.96] disabled:cursor-default disabled:border-border disabled:text-fg-muted"
+              >
+                <IconePergunta />
+                Perguntar
+              </button>
+            )}
             <button
               type="button"
-              onClick={enviar}
+              onClick={() => enviar()}
               disabled={texto.trim().length === 0 || enviando || aSair !== null}
               aria-label={rotuloDoBotao}
               title={`${rotuloDoBotao} (Ctrl+Enter)`}
@@ -1286,6 +1347,27 @@ function IconeEnviar() {
       strokeLinejoin="round"
     >
       <path d="M14 2L7.2 8.8M14 2L9.6 14L7.2 8.8L2 6.4L14 2Z" />
+    </svg>
+  )
+}
+
+/** A interrogacao do Perguntar, no mesmo traco do enviar. */
+function IconePergunta() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="8" cy="8" r="6.25" />
+      <path d="M6.3 6.2a1.75 1.75 0 1 1 2.45 1.6c-.5.22-.75.6-.75 1.1v.35" />
+      <path d="M8 11.4h.01" />
     </svg>
   )
 }

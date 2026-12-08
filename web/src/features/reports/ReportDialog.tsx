@@ -12,7 +12,6 @@ import type {
   SprintViewModel,
 } from '@/contracts'
 import { describeError, projectReportService } from '@/data'
-import { AskInfoDialog } from '@/features/reports/AskInfoDialog'
 import {
   CARD_DIALOG_CLASS,
   CARD_DIALOG_WIDTH,
@@ -250,8 +249,6 @@ export function ReportDialog({
    */
   const [pedido, setPedido] = useState<ReportInfoRequestViewModel | null>(null)
   const [podePedir, setPodePedir] = useState(false)
-  const [pedindo, setPedindo] = useState(false)
-  const [perguntando, setPerguntando] = useState(false)
 
   /**
    * O encerramento em curso, enquanto o dialogo do motivo esta aberto.
@@ -272,13 +269,14 @@ export function ReportDialog({
   const colunaQueEncerra = colunas?.find((item) => item.ClosesReport) ?? null
 
   /**
-   * Quando oferecer "Encerrar relato…" e "Pedir informacao": **sempre que o relato
-   * estiver aberto**, em qualquer coluna.
+   * Quando oferecer "Encerrar relato…" (e o "Perguntar" da conversa com quem relatou):
+   * **sempre que o relato estiver aberto**, em qualquer coluna.
    *
    * Antes os dois so apareciam com o relato ja parado na coluna que encerra — e, com
-   * mais de uma coluna, nao havia momento em que o "Pedir informacao" aparecesse: mover
-   * para a ultima obrigava a encerrar, e depois de encerrado nao se pede mais. Pedir
-   * informacao e o gesto da triagem, na primeira coluna.
+   * mais de uma coluna, nao havia momento em que o pedido de informacao aparecesse:
+   * mover para a ultima obrigava a encerrar, e depois de encerrado nao se pede mais.
+   * Perguntar e o gesto da triagem, na primeira coluna; mora na conversa porque a
+   * pergunta e uma fala, e so ela abre a caixa de resposta de quem relatou.
    *
    * **Encerrar fora da coluna que encerra move para ela**, pelo mesmo dialogo do motivo
    * (que ja diz "Mover para Concluido encerra este relato"); ja nela, ou no projeto que
@@ -438,36 +436,30 @@ export function ReportDialog({
   }
 
   /**
-   * Devolve o relato pedindo informacao.
+   * Pergunta a quem relatou, pelo "Perguntar" da conversa: devolve o relato pedindo
+   * informacao, e do outro lado a pessoa ganha onde responder.
    *
    * **Nao encerra nada**, e e essa a diferenca que da nome ao passo: quem precisa
    * de contexto e quem recusa de fato tomaram decisoes opostas, e chegando iguais
    * do outro lado a pessoa entende que acabou e para de responder.
+   *
+   * **A falha sobe para a caixa**, que devolve o texto ao campo com o motivo: a
+   * pergunta ja tinha saido do campo durante a espera do "Desfazer".
    */
-  async function pedirInformacao(body: string) {
-    if (pedindo) return
+  async function perguntar(body: string, respondeA?: string) {
+    const aberto = await projectReportService.askInfo(projectPublicId, reportPublicId, {
+      Body: body,
+      ReplyToPublicId: respondeA ?? null,
+    })
 
-    setPedindo(true)
-
-    try {
-      const aberto = await projectReportService.askInfo(projectPublicId, reportPublicId, {
-        Body: body,
-      })
-
-      acoes.current += 1
-      setDetalhe(aberto)
-      setPedido(aberto.InfoRequest)
-      setPodePedir(aberto.CanAskInfo)
-      setVersao((n) => n + 1)
-      setPerguntando(false)
-      // A pergunta virou fala para quem relatou: a conversa e relida, e ela aparece na
-      // caixa e no bloco "Esperando quem relatou" sem fechar e abrir o card.
-      conversa.revalidate()
-    } catch (falha) {
-      toast.error(describeError(falha))
-    } finally {
-      setPedindo(false)
-    }
+    acoes.current += 1
+    setDetalhe(aberto)
+    setPedido(aberto.InfoRequest)
+    setPodePedir(aberto.CanAskInfo)
+    setVersao((n) => n + 1)
+    // A pergunta virou fala para quem relatou: a conversa e relida, e ela aparece na
+    // caixa e no bloco "Esperando quem relatou" sem fechar e abrir o card.
+    conversa.revalidate()
   }
 
   /**
@@ -994,20 +986,14 @@ export function ReportDialog({
                         <Button size="sm" disabled={movendo} onClick={pedirEncerramento}>
                           Encerrar relato…
                         </Button>
-
-                        {/* **Lado a lado, e e assim que tem de ser.** Devolver e encerrar
-                          sao as duas saidas de um relato que nao da para tocar agora, e
-                          esconder uma delas atras da outra e o que faz "nao reproduzi"
-                          chegar como recusa. */}
-                        {podePedir && (
-                          <Button size="sm" disabled={pedindo} onClick={() => setPerguntando(true)}>
-                            Pedir informação
-                          </Button>
-                        )}
                       </div>
+                      {/* **Devolver e encerrar continuam lado a lado na frase.** Sao as duas
+                        saidas de um relato que nao da para tocar agora; o devolver mora no
+                        Perguntar da conversa, onde a pergunta e escrita, e a frase diz onde
+                        ele esta para "nao reproduzi" nao chegar como recusa. */}
                       <p className="mt-1.5 text-caption text-fg-muted leading-normal">
                         {podePedir
-                          ? 'Encerrar pede um motivo para quem relatou, e pedir informação devolve o relato sem encerrar'
+                          ? 'Encerrar pede um motivo para quem relatou, e Perguntar, na conversa, devolve o relato sem encerrar'
                           : 'Encerrar pede um motivo, que é o que quem relatou lê'}
                       </p>
                     </div>
@@ -1163,6 +1149,10 @@ export function ReportDialog({
                     anexosPorFala={anexos.porFala}
                     aoExpirar={anexos.refresh}
                     paraQuemRelatou={arquivado ? 'ler' : 'escrever'}
+                    aoPerguntar={
+                      podePedir && !arquivado && fechamento === null ? perguntar : undefined
+                    }
+                    esperandoResposta={pedido !== null}
                   />
 
                   <ReportHistory
@@ -1178,14 +1168,6 @@ export function ReportDialog({
           {/* Fica **dentro** do dialogo do relato de proposito: fechar o relato fecha
             os dois, e o dialogo do motivo nunca sobra sozinho na tela apontando para
             um relato que nao esta mais aberto. */}
-          {perguntando && (
-            <AskInfoDialog
-              enviando={pedindo}
-              aoConfirmar={(body) => void pedirInformacao(body)}
-              aoCancelar={() => setPerguntando(false)}
-            />
-          )}
-
           {arquivando === 'encerra' && (
             <CloseReportDialog
               coluna={null}

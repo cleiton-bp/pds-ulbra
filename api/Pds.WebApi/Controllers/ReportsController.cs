@@ -408,6 +408,10 @@ public class ReportsController : BaseController
     /// O texto vira um **comentário público**: a conversa acontece pelo próprio
     /// relato, e a pessoa responde por lá, pelo link que ela já tem.
     ///
+    /// No painel, é o **Perguntar** da conversa com quem relatou: a pergunta pode citar
+    /// uma mensagem dessa conversa (`ReplyToPublicId`), como o comentário comum. Só a
+    /// pergunta abre a caixa de resposta do outro lado; o comentário comum só se lê.
+    ///
     /// **Recusado com 403 quando quem escreveu não aceitou responder dúvidas** — e
     /// também quando o relato entrou antes de a pergunta existir. Prometer resposta
     /// a quem não vai responder deixa o relato pendurado, e encerrar por "sem
@@ -426,7 +430,7 @@ public class ReportsController : BaseController
     /// <response code="200">O relato, agora esperando resposta.</response>
     /// <response code="400">Texto em branco ou longo demais.</response>
     /// <response code="403">O projeto não usa pedido de informação, ou quem escreveu não aceitou responder.</response>
-    /// <response code="404">Relato ou projeto não existe, ou a pessoa não está no projeto.</response>
+    /// <response code="404">Relato, projeto ou mensagem citada não existe, ou a pessoa não está no projeto.</response>
     /// <response code="409">O relato já está encerrado, ou já há um pedido aberto.</response>
     [HttpPost("{reportPublicId:guid}/info-request")]
     [Consumes("application/json")]
